@@ -1,6 +1,6 @@
-# Airtight v1: proposal
+# Airtight v1: why each change was proposed
 
-Status: **coins score** (agreed). **Deck-driven game length** (agreed, details below proposed). **New deck designed from
+Superseded by `v1.md`, which holds the exact rules. Kept for the reasons only. Original status: coins score (agreed).
 scratch** (agreed). **Pricing: open**, see `pricing-options.md`; rows 2 and 3 and the pricing sections below are the earlier proposal.
 
 Changes against `v0-baseline.md`. Anything not mentioned stays. Reasons are in `docs/research/00-synthesis.md`.

@@ -1,0 +1,184 @@
+/**
+ * The contract between the engine, the test reference model, the bots and the UI.
+ * Rules: docs/rules/v1.md. Change this file only together with every consumer.
+ */
+
+/** Hatch sides. y grows downward. */
+export const Side = { N: 0, E: 1, S: 2, W: 3 } as const;
+export type Side = 0 | 1 | 2 | 3;
+
+export const ModuleType = { Quarters: 0, Garden: 1, Tank: 2, Engine: 3, Reactor: 4 } as const;
+export type ModuleType = 0 | 1 | 2 | 3 | 4;
+
+export const TubeShape = { Crossing: 0, Long: 1, Elbow: 2 } as const;
+export type TubeShape = 0 | 1 | 2;
+
+export const Contract = { OneOfEach: 0, Birds: 1, HoldYourBreath: 2, Circles: 3, GroupHug: 4 } as const;
+export type Contract = 0 | 1 | 2 | 3 | 4;
+
+/** Cells and hatches in the base orientation, normalised so the smallest x and y are 0. */
+export interface Shape {
+  readonly cells: readonly (readonly [x: number, y: number])[];
+  readonly hatches: readonly (readonly [x: number, y: number, side: Side])[];
+}
+
+export interface ModuleDef extends Shape {
+  readonly name: string;
+  readonly type: ModuleType;
+  readonly points: number;
+  /** The one type this module scores for when touching it, or null. */
+  readonly names: { readonly type: ModuleType; readonly sign: 1 | -1 } | null;
+}
+
+export type Pricing = 'ONE_PRICE' | 'STAKE' | 'IOU';
+
+export interface Config {
+  readonly players: 2 | 3 | 4;
+  readonly modules: readonly ModuleDef[];
+  readonly pricing: Pricing;
+  /** IOU only: what the age discount does to the debt. */
+  readonly iouDiscount: 'defer' | 'forgive';
+  readonly iouUpfront: number;
+  /** X: modules in the deck per player, beyond the first five on the shelf. */
+  readonly deckPerPlayer: number;
+  readonly startCoins: number;
+  readonly scavengeCoins: number;
+  readonly tubeCost: number;
+  readonly engineCoinsPerHatch: number;
+  readonly neighbourPoints: number;
+  readonly contractFirst: number;
+  readonly contractLater: number;
+  readonly demandPoints: number;
+  /** Coins per point at the end; 0 means coins score nothing. */
+  readonly coinsPerPoint: number;
+}
+
+/** Everything random about a game. Bots and pricing rules can be compared on identical deals. */
+export interface Deal {
+  /** Indices into Config.modules, 5 + deckPerPlayer * players long. The first five fill slots 0–4. */
+  readonly order: readonly number[];
+  readonly contracts: readonly Contract[]; // three, distinct
+  readonly demand: readonly ModuleType[]; // two, distinct
+  readonly startSeat: number;
+}
+
+/**
+ * An action is one unsigned 32-bit integer:
+ *   bits 0–2  kind (ActionKind)
+ *   Tags:                 bits 3–9 permutation index 0–119 in lexicographic order of (tag of slot 0, …, tag of slot 4),
+ *                         index 0 = 1,2,3,4,5 and index 119 = 5,4,3,2,1
+ *   Buy / Tube:           bits 3–5 shelf slot / tube shape, bits 6–8 orientation,
+ *                         bits 9–13 x, bits 14–18 y
+ * x, y: torus coordinates (0–31) of the top-left corner of the oriented piece's bounding box. The hub's is (15, 15).
+ *
+ * Orientation t (0–7): if t >= 4, first mirror left-right (x -> w-1-x, E<->W); then rotate clockwise (t & 3) times, each
+ * (x, y) -> (h-1-y, x) with side -> (side + 1) % 4. Orientations giving identical cells AND hatches are duplicates; only
+ * the lowest such t is legal.
+ *
+ * In the tag phase players act in seat order 0..n-1; tags stay hidden from others until all have acted.
+ */
+export const ActionKind = { Tags: 0, Buy: 1, Tube: 2, Scavenge: 3, EndTurn: 4 } as const;
+export type ActionKind = 0 | 1 | 2 | 3 | 4;
+export type Action = number;
+
+export const Phase = { Tags: 0, Turn: 1, Over: 2 } as const;
+export type Phase = 0 | 1 | 2;
+
+export interface PieceView {
+  readonly kind: 'hub' | 'tube' | 'module';
+  /** Index into Config.modules, a TubeShape, or 0 for the hub. */
+  readonly def: number;
+  readonly orientation: number;
+  readonly x: number;
+  readonly y: number;
+  /** Modules only; false otherwise. */
+  readonly airtight: boolean;
+  /** Unpaid IOU, 0 if none or already paid. */
+  readonly debt: number;
+  /** Seat owed, -1 when debt is 0. */
+  readonly debtTo: number;
+}
+
+export interface PlayerView {
+  readonly coins: number;
+  readonly freeTubes: number;
+  /** In placement order; pieces[0] is the hub. */
+  readonly pieces: readonly PieceView[];
+  /** Points from contracts, per entry of Deal.contracts; 0 if not completed. */
+  readonly contractPoints: readonly number[];
+}
+
+/** A complete snapshot in plain objects, for the UI, tests and logs. Never used in hot loops. */
+export interface GameView {
+  readonly phase: Phase;
+  /** 0-based. */
+  readonly round: number;
+  readonly lastRound: boolean;
+  readonly startSeat: number;
+  /** Whose decision it is; -1 when over. */
+  readonly seat: number;
+  /** Actions still available this turn; 0 outside the turn phase. */
+  readonly actionsLeft: number;
+  /** Whether EndTurn is legal now. */
+  readonly mayEndTurn: boolean;
+  readonly tubeBought: boolean;
+  readonly shelf: readonly ({ readonly module: number; readonly age: number } | null)[];
+  readonly deckLeft: number;
+  /** tags[seat][slot]; null for a seat that has not tagged this round. Kept until the round ends; all null when over. */
+  readonly tags: readonly (readonly number[] | null)[];
+  readonly players: readonly PlayerView[];
+}
+
+export interface ScoreBreakdown {
+  readonly printed: number;
+  readonly neighbours: number;
+  readonly blocked: number; // zero or negative
+  readonly quarters: number;
+  readonly gardens: number;
+  readonly contracts: number;
+  readonly demand: number;
+  readonly coins: number;
+  readonly total: number;
+}
+
+/** What the test reference model implements, in the most obvious way possible. */
+export interface ReferenceGame {
+  view(): GameView;
+  /** All legal actions, ascending. */
+  legalActions(): Action[];
+  apply(action: Action): void;
+  /** The score if the game ended now. */
+  scores(): ScoreBreakdown[];
+}
+export type CreateReferenceGame = (config: Config, deal: Deal) => ReferenceGame;
+
+/** Opaque flat game state. Copy with Engine.copy. */
+export type State = Int32Array;
+
+export interface Engine {
+  readonly config: Config;
+  allocState(): State;
+  newGame(state: State, deal: Deal): void;
+  phase(state: State): Phase;
+  /** Whose decision it is; -1 when over. */
+  seat(state: State): number;
+  /** Writes all legal actions, ascending, and returns how many. `out` must hold Engine.maxActions. */
+  legalActions(state: State, out: Int32Array): number;
+  readonly maxActions: number;
+  /** One uniformly random legal action, without building the list where that is faster. `random(n)` is uniform in 0..n-1. */
+  sampleAction(state: State, random: (n: number) => number): Action;
+  /** Applies a legal action. Behaviour for illegal actions is undefined; use isLegal at trust boundaries. */
+  apply(state: State, action: Action): void;
+  isLegal(state: State, action: Action): boolean;
+  copy(target: State, source: State): void;
+  /** Total score per seat if the game ended now. No allocation. */
+  totals(state: State, out: Int32Array): void;
+  scores(state: State): ScoreBreakdown[];
+  view(state: State): GameView;
+  /** The view a seat may see: other seats' tags are null during the tag phase. Deck order is never in a view. */
+  observe(state: State, seat: number): GameView;
+  /** Shuffles the unseen deck consistently with public knowledge (one of each type per block), so searches can't peek. */
+  reshuffleUnseen(state: State, random: (n: number) => number): void;
+}
+
+export type CreateEngine = (config: Config) => Engine;
