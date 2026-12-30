@@ -118,11 +118,16 @@ export interface PlayerView {
   readonly contractPoints: readonly number[];
 }
 
-/** A complete snapshot in plain objects, for the UI, tests and logs. Never used in hot loops. */
+/**
+ * A complete snapshot in plain objects, for the UI, tests and logs. Never used in hot loops.
+ * When the game is over: round and startSeat stay those of the last round played, actionsLeft is 0, mayEndTurn and
+ * tubeBought are false, and the shelf keeps its unsold modules with their age already increased.
+ */
 export interface GameView {
   readonly phase: Phase;
   /** 0-based. */
   readonly round: number;
+  /** The deck is empty. */
   readonly lastRound: boolean;
   readonly startSeat: number;
   /** Whose decision it is; -1 when over. */
@@ -191,5 +196,8 @@ export interface Engine {
   reshuffleUnseen(state: State, random: (n: number) => number): void;
 }
 
-/** Uses the Stake rule unless another one is given. */
+/** Exported from src/engine/index.ts. deckPerPlayer must be at least 1. */
+export type DealFromSeed = (config: Config, seed: number) => Deal; // exported as dealFromSeed
+
+/** Exported as createEngine. Uses the Stake rule unless another one is given. */
 export type CreateEngine = (config: Config, pricing?: PricingRule) => Engine;
