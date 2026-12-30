@@ -1,4 +1,4 @@
-# Pricing options (open decision)
+# Pricing options (decided: B, Stake)
 
 **Partly superseded by `theory-review.md`:** the case made for IOUs below is wrong for two players.
 

@@ -1,7 +1,7 @@
 # The room deck
 
-60 modules, 12 of each type, in `src/deck/modules.ts`. A game uses 5 + 7n of them (⚙), each at most once. The same deck
-serves ONE_PRICE, STAKE and IOU: nothing here depends on how modules are paid for. No simulation or human play has tested
+60 modules, 12 of each type, in `src/deck/modules.ts`. A game uses 5 + 7n of them (⚙), each at most once. Nothing here
+depends on how modules are paid for, so other modes can use the same deck. No simulation or human play has tested
 these numbers yet.
 
 ## Design rules

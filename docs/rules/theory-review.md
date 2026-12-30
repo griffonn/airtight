@@ -1,5 +1,8 @@
 # Theory review of the v1 draft
 
+**Decision (2026-12-30): Stake only.** One price and IOU are not built. The engine keeps pricing replaceable so modes can be
+added later.
+
 Paper reasoning plus `docs/research/models/bounty_2p.py`: one tagging round, 2 players, five rooms aged 0, 0, 1, 2 and 4,
 23% one-hatch, coins 1 point per 3, budgets not binding, 60 random deals. It ranks ideas; it is not proof about full games
 and says nothing about 3–4 players.

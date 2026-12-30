@@ -30,15 +30,28 @@ export interface ModuleDef extends Shape {
   readonly names: { readonly type: ModuleType; readonly sign: 1 | -1 } | null;
 }
 
-export type Pricing = 'ONE_PRICE' | 'STAKE' | 'IOU';
+/**
+ * The seam for game modes: how the revealed tags turn into payments. A mode is one object implementing this, passed to
+ * createEngine. The rest of the engine must not know which rule is active.
+ */
+export interface PricingRule {
+  /** Must equal Config.mode, so replays and results name the mode they used. */
+  readonly id: string;
+  /**
+   * Writes into `out[seat]` the coins each seat gains (negative: pays) because of the tags when `buyer` buys `slot`.
+   * `tags[offset + seat * 5 + slot]` is a seat's tag. The bank takes the difference. The bounty is not included: the engine
+   * adds it for the buyer. Must not allocate.
+   */
+  settle(tags: Int32Array, offset: number, players: number, buyer: number, slot: number, out: Int32Array): void;
+}
 
+/** Plain data: safe to store and to send to workers. */
 export interface Config {
   readonly players: 2 | 3 | 4;
   readonly modules: readonly ModuleDef[];
-  readonly pricing: Pricing;
-  /** IOU only: coins paid to the bank when buying, before the bounty. */
-  readonly iouUpfront: number;
-  /** Coins the bank pays the buyer per round a module was left on the shelf. IOU adds the same amount to the debt. */
+  /** PricingRule.id. */
+  readonly mode: string;
+  /** Coins the bank pays the buyer per round a module was left on the shelf. */
   readonly bountyPerRound: number;
   /** X: modules in the deck per player, beyond the first five on the shelf. */
   readonly deckPerPlayer: number;
@@ -94,10 +107,6 @@ export interface PieceView {
   readonly y: number;
   /** Modules only; false otherwise. */
   readonly airtight: boolean;
-  /** Unpaid IOU, 0 if none or already paid. */
-  readonly debt: number;
-  /** Seat owed, -1 when debt is 0. */
-  readonly debtTo: number;
 }
 
 export interface PlayerView {
@@ -182,4 +191,5 @@ export interface Engine {
   reshuffleUnseen(state: State, random: (n: number) => number): void;
 }
 
-export type CreateEngine = (config: Config) => Engine;
+/** Uses the Stake rule unless another one is given. */
+export type CreateEngine = (config: Config, pricing?: PricingRule) => Engine;
