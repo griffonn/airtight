@@ -36,9 +36,10 @@ export interface Config {
   readonly players: 2 | 3 | 4;
   readonly modules: readonly ModuleDef[];
   readonly pricing: Pricing;
-  /** IOU only: what the age discount does to the debt. */
-  readonly iouDiscount: 'defer' | 'forgive';
+  /** IOU only: coins paid to the bank when buying, before the bounty. */
   readonly iouUpfront: number;
+  /** Coins the bank pays the buyer per round a module was left on the shelf. IOU adds the same amount to the debt. */
+  readonly bountyPerRound: number;
   /** X: modules in the deck per player, beyond the first five on the shelf. */
   readonly deckPerPlayer: number;
   readonly startCoins: number;
