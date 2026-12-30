@@ -1,4 +1,7 @@
-# Airtight v1: proposal (NOT agreed yet)
+# Airtight v1: proposal
+
+Status: **coins score** (agreed). **Deck-driven game length** (agreed, details below proposed). **New deck designed from
+scratch** (agreed). **Pricing: open**, see `pricing-options.md`; rows 2 and 3 and the pricing sections below are the earlier proposal.
 
 Changes against `v0-baseline.md`. Anything not mentioned stays. Reasons are in `docs/research/00-synthesis.md`.
 
@@ -15,10 +18,25 @@ Changes against `v0-baseline.md`. Anything not mentioned stays. Reasons are in `
 | 7 | Neighbour text worth 2 or 3; friend/foe ring taught as a rule | **Always 2**, plus or minus, printed on the module. The ring is only a deck-design guide | Players read the card, not a diagram |
 | 8 | Wingspan contract | **Removed** | Buyable with three tubes |
 | 9 | Going in Circles: two loops | **One loop that passes through at least three modules** | Not buyable with tubes, easier to see |
-| 10 | 9 rounds at 2 players | **8 rounds at 2 and 4 players, 9 at 3** | Everyone starts equally often |
+| 10 | 9 or 8 rounds | **Length set by the deck**, see below | One rule for every player count |
 | 11 | Unbounded space | **A station may span at most 31 cells in each direction** | Lets the engine use 32-bit rows; random play with 18 pieces never passed 28 |
 
 Three of the remaining **five** contracts are drawn each game.
+
+## Game length
+
+> Deal five modules to the shelf. The deck holds X modules per player. When the last one is dealt, finish that round.
+> **Scavenging:** scrap one module from the shelf, out of the game, and take 5 coins.
+
+- Every action removes exactly one module, so the game can't stall and a round deals about one module per player. Without
+  this, players could scavenge forever for coins that now score.
+- Length is X + 1 rounds; each reactor extra action uses up a module and can shorten it.
+- Scrapping also lets you deny a rival a module.
+- Start testing at X = 7 (8 turns each, close to v0's 8 or 9) and sweep 5 to 9. Six airtight modules (Hold Your Breath)
+  sets the practical floor.
+- Starts are even when X + 1 is a multiple of the player count: X = 7 for 2 and 4 players, 5 or 8 for 3.
+- Choose the smallest X where strong bots still clearly beat weaker ones, most contracts are reachable, and the winner is
+  usually not settled before the last fifth of the game.
 
 ## The pricing rule as players would read it
 
@@ -48,4 +66,4 @@ contract payout 5/2 or 6/2, demand 4, printed points per type, reactor action or
 
 ## Still needed
 
-A module list. v0 gives only ranges per type (size, hatches, printed points), and balance cannot be measured without one.
+Pricing decision, then the deck design.
