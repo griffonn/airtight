@@ -1,5 +1,7 @@
 # Pricing options (open decision)
 
+**Partly superseded by `theory-review.md`:** the case made for IOUs below is wrong for two players.
+
 Coins score 1 point per 3 in all of them, tags are 1–5, one per module, pinned secretly and revealed together.
 "Top rival tag" = the highest tag another player pinned; ties go to the tied player nearest clockwise from the buyer.
 
