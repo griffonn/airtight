@@ -151,7 +151,7 @@ describe('config', () => {
     expect(bad({ startCoins: -1 })).toThrow(/startCoins/);
     expect(bad({ modules: MODULES.slice(0, 40) })).toThrow(/reactor/);
     expect(bad({ deckPerPlayer: 30 })).toThrow(/needs 13/);
-    expect(withModule(mod(Tank, ['#####', '#####', '#####', '##'], '00W'))).toThrow(/1 to 16 cells/);
+    expect(withModule(mod(Tank, ['#####', '#####', '#####', '##'], '00W'))).toThrow(/2 to 16 cells/);
     expect(withModule(mod(Tank, ['######'], '00W'))).toThrow(/5x5/);
     expect(withModule(mod(Tank, ['#.#'], '00W'))).toThrow(/one piece/);
     expect(withModule(mod(Tank, ['##'], '00E'))).toThrow(/inner edge/);

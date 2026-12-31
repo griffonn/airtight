@@ -71,7 +71,7 @@ function randomModule(random: Random, type: ModuleType, style: SetStyle): Module
     const picture = AWKWARD[random(AWKWARD.length)]!;
     cells = picture.flatMap((line, y) => [...line].flatMap((c, x): [number, number][] => (c === '#' ? [[x, y]] : [])));
   } else {
-    cells = randomCells(random, random(3) === 0 ? 1 + random(16) : 2 + random(5));
+    cells = randomCells(random, random(3) === 0 ? 2 + random(15) : 2 + random(5));
   }
   const minX = Math.min(...cells.map((c) => c[0]));
   const minY = Math.min(...cells.map((c) => c[1]));

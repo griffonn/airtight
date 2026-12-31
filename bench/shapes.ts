@@ -1,0 +1,134 @@
+/**
+ * Checks and draws the shapes of rooms: node bench/shapes.ts out.png file.ts [more.ts ...]
+ * Each file exports ROOMS or MODULES. Checked: size, one piece, hatches on outer edges, mirror symmetry of outline and
+ * hatches together, no design twice within a type, and for engines a side that no hatch faces, opposite a hatch: the
+ * exhaust. Exits with 1 if anything is wrong.
+ */
+import { execSync } from 'node:child_process';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { DX, DY, MAX_CELLS, MAX_SIZE } from '../src/engine/geometry/orientations.ts';
+import { ModuleType, type ModuleDef } from '../src/engine/types.ts';
+
+const TYPES = ['Quarters', 'Garden', 'Tank', 'Engine', 'Reactor'];
+const COLOURS = ['#5b8fd9', '#55ab63', '#d09a38', '#d65f4c', '#9a6fcb'];
+const [, , out, ...files] = process.argv;
+const rooms: ModuleDef[] = [];
+for (const file of files) {
+  const loaded = await import(pathToFileURL(resolve(file)).href);
+  rooms.push(...(loaded.ROOMS ?? loaded.MODULES));
+}
+
+type Hatch = readonly [number, number, number];
+interface Look { cells: (readonly [number, number])[]; hatches: Hatch[]; w: number; h: number }
+const lookOf = (m: ModuleDef): Look => ({
+  cells: [...m.cells], hatches: [...m.hatches],
+  w: 1 + Math.max(...m.cells.map((c) => c[0])), h: 1 + Math.max(...m.cells.map((c) => c[1])),
+});
+const key = ({ cells, hatches }: Look) => `${cells.map(String).sort().join(' ')}/${hatches.map(String).sort().join(' ')}`;
+const mirror = ({ cells, hatches, w, h }: Look): Look => ({
+  cells: cells.map(([x, y]) => [w - 1 - x, y]), hatches: hatches.map(([x, y, s]) => [w - 1 - x, y, s & 1 ? s ^ 2 : s]), w, h,
+});
+const turn = ({ cells, hatches, w, h }: Look): Look => ({
+  cells: cells.map(([x, y]) => [h - 1 - y, x]), hatches: hatches.map(([x, y, s]) => [h - 1 - y, x, (s + 1) & 3]), w: h, h: w,
+});
+const design = (look: Look) => {
+  const keys: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    keys.push(key(look), key(mirror(look)));
+    look = turn(look);
+  }
+  return keys.sort()[0]!;
+};
+
+function problems(m: ModuleDef): string[] {
+  const found: string[] = [];
+  const look = lookOf(m);
+  const cells = new Set(m.cells.map(String));
+  if (m.cells.length < 2 || m.cells.length > MAX_CELLS || look.w > MAX_SIZE || look.h > MAX_SIZE) found.push('size');
+  const reached = new Set([String(m.cells[0])]);
+  for (const cell of reached) {
+    const [x, y] = cell.split(',').map(Number) as [number, number];
+    for (let s = 0; s < 4; s++) if (cells.has(`${x + DX[s]!},${y + DY[s]!}`)) reached.add(`${x + DX[s]!},${y + DY[s]!}`);
+  }
+  if (reached.size !== cells.size) found.push('not in one piece');
+  for (const [x, y, s] of m.hatches) {
+    if (!(s >= 0) || !cells.has(`${x},${y}`) || cells.has(`${x + DX[s]!},${y + DY[s]!}`)) found.push(`hatch ${x}${y}${'NESW'[s]}`);
+  }
+  if (new Set(m.hatches.map(String)).size !== m.hatches.length || m.hatches.length < 1 || m.hatches.length > 4) found.push('hatches');
+  const turned = turn(look);
+  if (key(look) !== key(mirror(look)) && key(turned) !== key(mirror(turned))) found.push('not symmetrical');
+  if (m.type === ModuleType.Engine) {
+    const faced = new Set(m.hatches.map((h) => h[2] as number));
+    if (![0, 1, 2, 3].some((s) => !faced.has(s) && faced.has(s ^ 2))) found.push('no exhaust side');
+  }
+  return found;
+}
+
+let wrong = 0;
+const seen = new Map<string, string>();
+const names = new Set<string>();
+for (const m of rooms) {
+  const list = problems(m);
+  const id = `${m.type} ${design(lookOf(m))}`;
+  if (seen.has(id)) list.push(`same design as ${seen.get(id)}`);
+  if (names.has(m.name)) list.push('name used twice');
+  seen.set(id, m.name);
+  names.add(m.name);
+  if (list.length > 0) {
+    wrong++;
+    console.log(`${TYPES[m.type]} "${m.name}": ${list.join(', ')}`);
+  }
+}
+const count = (list: readonly number[]) => [...new Set(list)].sort((a, b) => a - b).map((n) => `${n}:${list.filter((v) => v === n).length}`).join(' ');
+TYPES.forEach((name, type) => {
+  const mine = rooms.filter((m) => m.type === type);
+  if (mine.length === 0) return;
+  const outlines = new Set(mine.map((m) => design({ ...lookOf(m), hatches: [] })));
+  console.log(`${name}: ${mine.length} rooms, ${outlines.size} outlines; cells ${count(mine.map((m) => m.cells.length))}; `
+    + `hatches ${count(mine.map((m) => m.hatches.length))}`);
+});
+console.log(`${rooms.length} rooms, ${wrong} with problems`);
+
+const S = 26;
+function draw(m: ModuleDef): string {
+  const { w, h } = lookOf(m);
+  const cells = new Set(m.cells.map(String));
+  const has = (x: number, y: number) => cells.has(`${x},${y}`);
+  let hull = '';
+  let marks = '';
+  const box = (x: number, y: number, bw: number, bh: number, round = 0) => `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="${round}"/>`;
+  for (const [x, y] of m.cells) {
+    hull += box(x * S + 3, y * S + 3, S - 6, S - 6, 7);
+    if (has(x + 1, y)) hull += box(x * S + S / 2, y * S + 3, S, S - 6);
+    if (has(x, y + 1)) hull += box(x * S + 3, y * S + S / 2, S - 6, S);
+    if (has(x + 1, y) && has(x, y + 1) && has(x + 1, y + 1)) hull += box(x * S + S / 2, y * S + S / 2, S, S);
+    marks += `<circle cx="${x * S + S / 2}" cy="${y * S + S / 2}" r="4.5" fill="${COLOURS[m.type]}"/>`;
+  }
+  for (const [x, y, s] of m.hatches) {
+    const [hx, hy, hw, hh] = [[5, -3, 16, 7], [S - 4, 5, 7, 16], [5, S - 4, 16, 7], [-3, 5, 7, 16]][s]!;
+    marks += `<rect x="${x * S + hx!}" y="${y * S + hy!}" width="${hw}" height="${hh}" rx="2" fill="#ffc83d"/>`;
+  }
+  return `<svg width="${w * S + 8}" height="${h * S + 8}" viewBox="-4 -4 ${w * S + 8} ${h * S + 8}"><g fill="#dfe5ee">${hull}</g>${marks}</svg>`;
+}
+const text = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+let html = '<body style="margin:0;padding:20px;background:#0d1522;color:#e8edf5;font:14px sans-serif;width:1240px">'
+  + '<div style="color:#9fb0c8;margin-bottom:10px">All rooms at the same scale. Yellow bars are hatches.</div>';
+TYPES.forEach((name, type) => {
+  const mine = rooms.filter((m) => m.type === type).sort((a, b) => a.cells.length - b.cells.length);
+  if (mine.length === 0) return;
+  html += `<h2 style="margin:14px 0 6px;color:${COLOURS[type]}">${name}</h2><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px">`;
+  for (const m of mine) {
+    html += `<div style="background:#16223a;border-radius:8px;height:196px;text-align:center;padding-top:7px"><b>${text(m.name)}</b>`
+      + `<div style="font-size:11px;color:#9fb0c8">${m.cells.length} squares, ${m.hatches.length} hatch${m.hatches.length > 1 ? 'es' : ''}</div>`
+      + `<div style="height:150px;display:flex;align-items:center;justify-content:center">${draw(m)}</div></div>`;
+  }
+  html += '</div>';
+});
+const playwright = await import(pathToFileURL(execSync('node -p "require.resolve(\'playwright\')"').toString().trim()).href);
+const browser = await (playwright.default ?? playwright).chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1280, height: 600 }, deviceScaleFactor: 2 });
+await page.setContent(html);
+await page.screenshot({ path: out!, fullPage: true });
+await browser.close();
+process.exitCode = wrong > 0 ? 1 : 0;

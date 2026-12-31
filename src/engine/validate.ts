@@ -9,7 +9,7 @@ const isCount = (n: number) => Number.isInteger(n) && n >= 0;
 function moduleProblem(m: ModuleDef): string | null {
   const key = (x: number, y: number) => `${x},${y}`;
   const cells = new Set(m.cells.map(([x, y]) => key(x, y)));
-  if (m.cells.length < 1 || m.cells.length > MAX_CELLS) return `needs 1 to ${MAX_CELLS} cells`;
+  if (m.cells.length < 2 || m.cells.length > MAX_CELLS) return `needs 2 to ${MAX_CELLS} cells`;
   if (cells.size !== m.cells.length) return 'repeats a cell';
   if (!m.cells.every(([x, y]) => isCount(x) && isCount(y))) return 'has a cell that is negative or not whole';
   const xs = m.cells.map((c) => c[0]);
