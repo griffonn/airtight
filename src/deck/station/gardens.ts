@@ -12,7 +12,7 @@ export const ROOMS = [
   room(G, 'Dripping Herb Gutter', ['###'], '00S 20S', 3, likes(ModuleType.Quarters)),
   room(G, 'Suspicious Corner Planter', ['#.', '##'], '00N 11E', 3),
   room(G, 'Tomato Tunnel', ['####'], '00W 30E', 4, dislikes(ModuleType.Engine)),
-  room(G, 'Cracked Cupola', ['.#.', '###'], '11S', 4),
+  room(G, 'Cracked Cupola', ['.#.', '###'], '11S', 3),
   room(G, 'Long Bean Trellis', ['######'], '10N 40N 00W 50E', 4, likes(ModuleType.Tank)),
   room(G, 'Bent Croquet Hoop', ['#####', '#...#'], '00W 40E 01E 41W', 5, dislikes(ModuleType.Reactor)),
   room(G, 'Weedy Courtyard', ['#####', '#...#'], '20S 00W 40E', 5),

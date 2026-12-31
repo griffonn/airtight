@@ -1,4 +1,4 @@
-/** The station deck: 75 symmetrical rooms, 15 of each type. Shapes only so far; points and likes are placeholders. */
+/** The station deck: 75 symmetrical rooms, 15 of each type. Points, likes and hatches are being balanced with MCTS (bench/deck.ts --bot search). */
 import type { ModuleDef } from '../../engine/types.ts';
 import { ROOMS as engines } from './engines.ts';
 import { ROOMS as gardens } from './gardens.ts';
