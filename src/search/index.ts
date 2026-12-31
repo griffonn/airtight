@@ -14,18 +14,18 @@ export { createTree, type Policy, type SearchGame, type SearchOptions } from './
 export const GUIDE: Guide = { keep: 2, tubes: 3, rounds: 1, finish: true, scale: 15 };
 export const C = 0.2;
 
-type Settings = Pick<SearchOptions, 'simulations' | 'ms' | 'root'>;
+type Settings = Pick<SearchOptions, 'simulations' | 'ms'>;
 
-/** Without `root` and with 600 for turns, these are the settings the trial with OpenSpiel found. */
+/** What the trial with OpenSpiel found. */
 export const SETTINGS: { readonly turns: Settings; readonly tags: Settings } = {
-  turns: { simulations: 200, root: 'halving' },
+  turns: { simulations: 600 },
   tags: { simulations: 2400 },
 };
 
 /** Half for winning, half for the margin, so that there is something to aim for when far ahead or behind. */
 export const reward = (mine: number, best: number) => 0.5 * Math.sign(mine - best) + 0.5 * Math.tanh((mine - best) / 15);
 
-export interface Thought extends Pick<SearchOptions, 'simulations' | 'seed' | 'ms' | 'root'> {
+export interface Thought extends Pick<SearchOptions, 'simulations' | 'seed' | 'ms'> {
   /** Stop once the most visited move is certain. On by default; off gives the exact shares of a full search. */
   decide?: boolean;
   /** Go on with the tree of this searcher's last call if this is the same turn, one of its own best moves later. */
@@ -34,7 +34,7 @@ export interface Thought extends Pick<SearchOptions, 'simulations' | 'seed' | 'm
 }
 
 export interface Searcher {
-  /** The moves of the seat to act, the best first. Reads neither the deck nor the tags others have chosen. */
+  /** The moves of the seat to act, most visited first. Reads neither the deck nor the tags others have chosen. */
   think(state: State, thought: Thought): Policy;
 }
 

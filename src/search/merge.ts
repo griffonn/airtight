@@ -2,7 +2,7 @@ import type { Policy } from './tree.ts';
 
 /**
  * One answer from several searches of the same decision with different seeds, for example one per worker: their visits
- * added up. For searches that share out the root by 'ucb'; each of `n` needs about 1/n of the simulations.
+ * added up. Each of `n` searches needs about 1/n of the simulations.
  */
 export function mergePolicies(policies: readonly Policy[]): Policy {
   const visits = new Map<number, number>();

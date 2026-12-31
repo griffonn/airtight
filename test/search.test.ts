@@ -49,14 +49,6 @@ describe('the tree', () => {
     OPENSPIEL_VISITS_LONG.forEach((visits, i) => expect(play(100_000, i + 1)).toEqual(visits));
   });
 
-  it('finds the best of a few actions by halving, within the budget', () => {
-    // The last row is best whatever the answer.
-    const game = matrixGame([[0, 0, 0], [0.2, 0.2, 0.2], [0.5, 0.5, 0.5]]);
-    const policy = createTree(forTree(game, game.start(), 3)).search({ simulations: 60, c: 1, seed: 1, root: 'halving' });
-    expect(policy[0]!.action).toBe(2);
-    expect(policy.reduce((sum, p) => sum + p.visits, 0)).toBeLessThanOrEqual(60);
-  });
-
   it('comes near the mixed equilibrium of a matrix game', () => {
     // Not nearer: this search does not converge on simultaneous choices, OpenSpiel's neither.
     for (const seed of [1, 2, 3]) {
@@ -211,7 +203,7 @@ describe('the search bot', () => {
 
   it('plays legal games for 3 players', () => {
     const three = engineFor(3);
-    const bot = createSearchBot({ turns: { simulations: 40, root: 'halving' }, tags: { simulations: 150 } });
+    const bot = createSearchBot({ turns: { simulations: 40 }, tags: { simulations: 150 } });
     const state = three.allocState();
     three.newGame(state, dealFromSeed(three.config, 50_170_000));
     const random = createRandom(1);

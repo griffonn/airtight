@@ -36,15 +36,9 @@ export interface SearchOptions {
   ms?: number;
   /** Keep the tree of the search before. Its positions must have kept their keys. */
   reuse?: boolean;
-  /**
-   * How the root shares out the simulations. 'ucb' (default): as everywhere else in the tree. 'halving': equally among
-   * the actions, dropping the worse half again and again until one is left; better at finding the best of a few actions.
-   * Not with `ms`, and `decide` has no effect on it.
-   */
-  root?: 'ucb' | 'halving';
 }
 
-/** Actions with their share of the visits: the best one, then the most visited first. */
+/** Actions with their share of the visits, the most visited first. */
 export type Policy = { action: number; visits: number; share: number }[];
 
 export interface Tree {
@@ -209,8 +203,7 @@ export function createTree(game: SearchGame): Tree {
 
   const bound = (edge: number, c: number, log: number) => sum[edge]! / chosen[edge]! + c * Math.sqrt(log / chosen[edge]!);
 
-  /** `forced`: the edge to take at the root, or -1. */
-  function simulate(c: number, forced = -1): void {
+  function simulate(c: number): void {
     const seed = random.bits();
     random.bits(); // the other half of the double OpenSpiel draws
     game.restart(seed);
@@ -229,9 +222,7 @@ export function createTree(game: SearchGame): Tree {
         break;
       }
       if (first[node] === NEVER) addEdges(node);
-      let edge = forced;
-      if (depth > 0 || forced < 0) edge = tried[node] === count[node] ? select(node, c) : expand(node);
-      else if (chosen[edge] === 0) tried[node]!++;
+      const edge = tried[node] === count[node] ? select(node, c) : expand(node);
       visits[node]!++;
       chosen[edge]!++;
       if (depth === path.length) {
@@ -251,26 +242,6 @@ export function createTree(game: SearchGame): Tree {
     }
   }
 
-  /** Sequential halving (Karnin et al. 2013). Returns the edge that is left. */
-  function halve(root: number, simulations: number, c: number): number {
-    if (visits[root] === NEVER) {
-      simulate(c); // the first one only opens the node
-      ran++;
-    }
-    if (first[root] === NEVER) addEdges(root);
-    let left = Array.from({ length: count[root]! }, (_, i) => first[root]! + i);
-    let budget = simulations - visits[root]!;
-    for (let halvings = Math.ceil(Math.log2(left.length)); halvings > 0; halvings--) {
-      const each = Math.max(1, Math.floor(budget / halvings / left.length));
-      for (let i = 0; i < each; i++) for (const edge of left) simulate(c, edge);
-      budget -= each * left.length;
-      ran += each * left.length;
-      left.sort((a, b) => mean[b]! - mean[a]! || a - b);
-      left = left.slice(0, Math.ceil(left.length / 2));
-    }
-    return left[0]!;
-  }
-
   /** Whether the most visited action of the root stays so for `left` more simulations. */
   function decided(root: number, left: number): boolean {
     if (tried[root] !== count[root] && count[root]! > 0) return false;
@@ -284,20 +255,19 @@ export function createTree(game: SearchGame): Tree {
     return most - second > left;
   }
 
-  function policy(root: number, winner = -1): Policy {
+  function policy(root: number): Policy {
     const result: Policy = [];
     for (let e = first[root]!, end = e + count[root]!; e < end; e++) {
       result.push({ action: action[e]!, visits: chosen[e]!, share: chosen[e]! / visits[root]! });
     }
-    const wins = (p: { action: number }) => (winner >= 0 && p.action === action[winner] ? 1 : 0);
-    return result.sort((a, b) => wins(b) - wins(a) || b.visits - a.visits || a.action - b.action);
+    return result.sort((a, b) => b.visits - a.visits || a.action - b.action);
   }
 
   return {
     get ran() {
       return ran;
     },
-    search({ simulations, c, seed, decide = false, ms = 0, reuse = false, root: how = 'ucb' }) {
+    search({ simulations, c, seed, decide = false, ms = 0, reuse = false }) {
       ran = 0;
       if (!reuse) clear();
       random.seed(seed);
@@ -305,7 +275,6 @@ export function createTree(game: SearchGame): Tree {
       game.restart(0);
       if (game.legal(legal) === 1) return [{ action: legal[0]!, visits: 0, share: 1 }];
       const root = find(game.player());
-      if (how === 'halving' && ms === 0) return policy(root, halve(root, simulations, c));
       const until = ms > 0 ? performance.now() + ms : Infinity;
       for (let done = visits[root]! + 1; ms > 0 || done < simulations; done++) {
         if (done % EVERY === 0 && visits[root]! > 0) {
