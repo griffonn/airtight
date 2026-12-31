@@ -8,9 +8,11 @@ import {
   actionKind, ActionKind, actionSlot, createEngine, createRandom, dealFromSeed, defaultConfig, END_TURN, Phase,
   type Engine, type State,
 } from '../src/engine/index.ts';
-import { ACTED, ACTIONS_LEFT, COINS, FREE_TUBES, PLAYER_SIZE, playerAt, SEAT, SHELF, SLOTS, TAGS } from '../src/engine/layout.ts';
+import { ACTED, ACTIONS_LEFT, COINS, FREE_TUBES, PLAYER_SIZE, playerAt, SEAT, SHELF, SLOTS, STATION, TAGS } from '../src/engine/layout.ts';
+import { pieceCount } from '../src/engine/geometry/station.ts';
+import { Part, PARTS, scorePiece, scoreStation } from '../src/engine/scoring.ts';
 import { MODULE_SHAPES, TUBE_SHAPES } from '../src/engine/pieces.ts';
-import { C, createSearchBot, createSearcher, createTree, mergePolicies, reward } from '../src/search/index.ts';
+import { C, createSearchBot, createSearcher, createTree, reward } from '../src/search/index.ts';
 import { createProbe } from '../src/search/probe.ts';
 import { airtight, forTree, matrixGame } from '../trials/openspiel-wasm/games.ts';
 import { createGuide } from '../trials/openspiel-wasm/guide.ts';
@@ -81,6 +83,21 @@ describe('the compact game', () => {
       }
     }, 60_000);
   }
+
+  it('scores piece by piece what the engine scores for the station', () => {
+    const engine = engineFor(4);
+    const { rules } = contextOf(engine);
+    const out = new Int32Array(PARTS);
+    for (const state of positions(engine, 50_180_000, 3)) {
+      for (let seat = 0; seat < 4; seat++) {
+        const player = playerAt(rules, seat);
+        let sum = 0;
+        for (let piece = 1; piece < pieceCount(state, player + STATION); piece++) sum += scorePiece(rules, state, player, piece);
+        scoreStation(rules, state, seat, out);
+        expect(sum).toBe(out[Part.Printed]! + out[Part.Neighbours]! + out[Part.Quarters]! + out[Part.Gardens]!);
+      }
+    }
+  });
 
   it('values placements exactly as the estimate does once they are made', () => {
     for (const players of [2, 4]) {
@@ -214,11 +231,4 @@ describe('the search bot', () => {
     }
     expect(three.phase(state)).toBe(Phase.Over);
   }, 60_000);
-});
-
-it('adds up the visits of several searches', () => {
-  const some = (visits: number[]) => visits.map((n, action) => ({ action, visits: n, share: 0 }));
-  expect(mergePolicies([some([5, 3, 0]), some([1, 4, 2])])).toEqual([
-    { action: 1, visits: 7, share: 7 / 15 }, { action: 0, visits: 6, share: 6 / 15 }, { action: 2, visits: 2, share: 2 / 15 },
-  ]);
 });

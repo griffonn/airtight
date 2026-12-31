@@ -3,6 +3,9 @@
 OpenSpiel's IS-MCTS (C++, Apache 2.0) compiled to WASM. The rules stay in TypeScript: `bridge.cc` calls the engine for
 every state. OpenSpiel's source is not changed; `ordered_maps.h` only makes searches repeatable.
 
+**To play, use `src/search/` instead**: the same search in TypeScript, 3 to 7 times as fast, no build. This trial stays as
+the reference it is checked against. See "The fast version" below.
+
 | File | Does |
 |---|---|
 | `bridge.cc` | an OpenSpiel game whose states are handles into a JavaScript pool |
@@ -11,7 +14,7 @@ every state. OpenSpiel's source is not changed; `ordered_maps.h` only makes sear
 | `guide.ts` | what makes it strong: which moves to consider, how to judge a leaf |
 | `bot.ts` | the guided search as a bot; `BEST_TURNS` and `BEST_TAGS` are the settings |
 | `match.ts`, `summary.py`, `rooms.py` | the search against the greedy bots; win share; where its 5 and 1 go |
-| `check.ts` | correctness, hidden information, speed |
+| `check.ts` | correctness, hidden information, speed; that `src/search/` makes the same decisions |
 | `play.ts`, `selfplay.ts`, `report.py` | the unguided search: all moves, random playouts to the end |
 
 Secret tags: whoever is thinking tags first inside the search, and nobody's position key contains tags that are not
@@ -77,6 +80,58 @@ It does not know who it plays; what differs between the rows comes only from the
 - c of 0.05, 0.2, 0.7: no difference seen.
 - Drawing tags from the visit shares instead of the most visited: -.23. The shares are close to even.
 - The first trial's way (all moves, random playouts, c 0.7, tags drawn from shares) lost all 12 games, by 32 points.
+
+## The fast version: `src/search/`
+`createSearchBot()` plays with the settings above; `createSearcher(engine).think(state, { simulations, seed })` gives the
+visit shares. With `ms` a search stops after that time instead; only then is it not repeatable. Fewer simulations are
+faster and weaker.
+
+| File | Does |
+|---|---|
+| `tree.ts`, `mersenne.ts` | IS-MCTS as OpenSpiel does it, random numbers included, over typed arrays |
+| `game.ts` | what `guide.ts` does here, on compact states |
+| `boards.ts` | every station met in a search once, with its estimate and best places |
+| `probe.ts` | what a placement is worth without making it |
+
+The rules are still the engine's alone: placements are played by its `place` and what they changed is remembered.
+
+ms per decision, one thread, a noisy shared machine:
+
+| | Tags, 2 players | Turn action, 2 | Tags, 4 players | Turn action, 4 |
+|---|---|---|---|---|
+| fixed positions, OpenSpiel | 180 | 54 | 355 | 88 |
+| own tree, compact states | 91 | 34 | 152 | 51 |
+| cheaper deck redraw | 83 | 32 | 134 | 48 |
+| placements valued without making them | 56 | 20 | 125 | 37 |
+| facts about stations remembered better | 55 | 20 | 102 | 33 |
+| stop when the choice is certain | 52 | 16 | 88-103 | 29 |
+| whole games, OpenSpiel | 214 | 55 | 388 | 85 |
+| whole games, now (tree kept within a turn) | 60-70 | 7-10 | about 90 | 11-18 |
+
+**Same search.** Up to and including the early stop the moves are exactly OpenSpiel's: equal visit shares in all 572
+decisions of `check.ts` (2, 3 and 4 players) without early stop, the same move with it. Keeping the tree within a turn is
+the one real change. Matches (standard errors over deals; "old" makes OpenSpiel's moves):
+
+| New against | Players | Deals | Win share | Margin |
+|---|---|---|---|---|
+| old, same simulations | 2 | 230 | .524±.019 | +0.6±0.3 |
+| old, turns only, greedy tags | 2 | 400 | .512±.014 | +0.1±0.3 |
+| old, same simulations (fair is .25) | 4 | 30 | .265±.043 | |
+| old, turns only, greedy tags (fair is .25) | 4 | 40 | .228±.034 | |
+| old at the time OpenSpiel takes (214 and 55 ms) | 2 | 100 | .600±.032 | +2.4±0.7 |
+| `balanced` | 2 | 250 | .880±.014 | +12.0±0.5 |
+| `balanced`, old on the same deals | 2 | 250 | .861±.015 | +11.3±0.5 |
+
+    node bench/search.ts                                                      # ms per decision
+    node bench/search-match.ts out.jsonl 2 50420000 230 '{}' old              # a match
+
+Tried and dropped:
+- **Several searches at once, visits added up** (tags only, 2 players): weaker than one search of 2,400. 4 of 600
+  .440±.026 (150 deals), 2 of 1,200 .443±.037 (83), 4 of 1,200 .424±.041 (79). Two threads took longer than one in our
+  one (noisy) timing: 91 against 67 ms.
+- Sequential halving at the root: for turns, 200 simulations gave .500±.014 but -0.6±0.3 points (500 deals) for 2 to 3 ms;
+  for tags, 1,200 gave .455±.029 (146).
+- A limited pool of sampled decks: no faster. Undoing placements instead of copying: replaced by `probe.ts`.
 
 ### Limits
 - Not optimal play: four times the simulations is still stronger. These are lower bounds on what a good player can do.

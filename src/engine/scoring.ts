@@ -46,14 +46,14 @@ export function countAround(rules: Rules, s: Int32Array, station: number, piece:
 
 export const airtightPoints = (unmet: number, around: number) => (unmet === 0 ? Math.min(4, around) : 0);
 
-/** All that one piece scores: it can change only when another piece touches it. */
+/** What `scoreStation` counts for one piece: it can change only when another piece touches it. */
 export function scorePiece(rules: Rules, s: Int32Array, player: number, piece: number): number {
   const station = player + STATION;
   const module = moduleOfShape(pieceShape(s, station, piece));
   if (module < 0) return 0;
-  const around = countAround(rules, s, station, piece, rules.moduleType[module]!);
-  return rules.modulePoints[module]! + neighbourPoints(rules, s, player, piece, module)
-    + airtightPoints(unmetHatches(s, station, piece), around);
+  const points = rules.modulePoints[module]! + neighbourPoints(rules, s, player, piece, module);
+  if (unmetHatches(s, station, piece) !== 0) return points;
+  return points + airtightPoints(0, countAround(rules, s, station, piece, rules.moduleType[module]!));
 }
 
 export function scoreStation(rules: Rules, s: Int32Array, seat: number, out: Int32Array): void {
@@ -67,11 +67,21 @@ export function scoreStation(rules: Rules, s: Int32Array, seat: number, out: Int
     const module = moduleOfShape(pieceShape(s, station, piece));
     if (module < 0) continue;
     printed += rules.modulePoints[module]!;
-    neighbours += neighbourPoints(rules, s, player, piece, module);
+    const sign = rules.namedSign[module]!;
+    if (sign !== 0) {
+      const named = player + OF_TYPE + 2 * rules.namedType[module]!;
+      const touching = popCount(touchingPieces(s, station, piece, 0) & s[named]!)
+        + popCount(touchingPieces(s, station, piece, 1) & s[named + 1]!);
+      neighbours += sign * rules.config.neighbourPoints * touching;
+    }
+    if (unmetHatches(s, station, piece) !== 0) continue;
     const type = rules.moduleType[module]!;
-    const points = airtightPoints(unmetHatches(s, station, piece), countAround(rules, s, station, piece, type));
-    if (type === ModuleType.Quarters) quarters += points;
-    else gardens += points; // 0 for the other types
+    if (type === ModuleType.Quarters) {
+      const touching = popCount(touchingPieces(s, station, piece, 0)) + popCount(touchingPieces(s, station, piece, 1));
+      quarters += Math.min(touching, 4);
+    } else if (type === ModuleType.Garden) {
+      gardens += Math.min(emptyNeighbourCells(s, station, rules.orientations, piece), 4);
+    }
   }
   let contracts = 0;
   for (let i = 0; i < CONTRACTS_IN_PLAY; i++) contracts += s[player + CONTRACT_POINTS + i]!;
