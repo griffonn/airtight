@@ -46,7 +46,8 @@ export interface EstimateParts {
   demandWorth(mine: number, rival: number, rounds: number): number;
   /** Puts it together. `points` is the station's score without contracts, `contracts` the sum of contractWorth. */
   total(
-    state: State, seat: number, rounds: number, points: number, demand: number, hatches: number, contracts: number,
+    state: State, player: number, seat: number, rounds: number, points: number, demand: number, hatches: number,
+    contracts: number,
   ): number;
 }
 
@@ -205,9 +206,9 @@ export function createEstimate(rules: Rules, w: Weights): Estimate {
   }
 
   function total(
-    s: State, seat: number, rounds: number, points: number, demanded: number, hatched: number, contracted: number,
+    s: State, player: number, seat: number, rounds: number, points: number, demanded: number, hatched: number,
+    contracted: number,
   ): number {
-    const player = playerAt(rules, seat);
     let score = points;
     for (let i = 0; i < CONTRACTS_IN_PLAY; i++) score += s[player + CONTRACT_POINTS + i]!;
     const coins = s[player + COINS]!;
@@ -231,8 +232,8 @@ export function createEstimate(rules: Rules, w: Weights): Estimate {
     const player = playerAt(rules, seat);
     const rounds = roundsLeft(s);
     const last = rounds === 0;
-    return total(s, seat, rounds, stationPoints(s, player), demand(s, seat, rounds), last ? 0 : hatches(s, player, rounds),
-      last ? 0 : contracts(s, player));
+    return total(s, player, seat, rounds, stationPoints(s, player), demand(s, seat, rounds),
+      last ? 0 : hatches(s, player, rounds), last ? 0 : contracts(s, player));
   }
 
   const parts = { roundsLeft, openPiece, sealWorth, hatchWorth, progress, contractWorth, demandWorth, total };

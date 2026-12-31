@@ -29,11 +29,11 @@ function settle(rules: Rules, s: Int32Array, slot: number): number {
   return rules.gains[buyer]! + rules.config.bountyPerRound * s[AGE + slot]!;
 }
 
-function mayBuy(rules: Rules, s: Int32Array, player: number, slot: number): boolean {
+export function mayBuy(rules: Rules, s: Int32Array, player: number, slot: number): boolean {
   return s[ACTIONS_LEFT]! > 0 && s[SHELF + slot]! >= 0 && s[player + COINS]! + settle(rules, s, slot) >= 0;
 }
 
-function mayPlaceTube(rules: Rules, s: Int32Array, player: number): boolean {
+export function mayPlaceTube(rules: Rules, s: Int32Array, player: number): boolean {
   return s[player + FREE_TUBES]! > 0 || (s[TUBE_BOUGHT] === 0 && s[player + COINS]! >= rules.config.tubeCost);
 }
 

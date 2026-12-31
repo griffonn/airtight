@@ -1,16 +1,16 @@
 /**
  * Time per decision on fixed positions of greedy games, and a fingerprint of every decision's visit shares, so that two
  * versions can be compared for speed and for being the same search.
- * bench.ts <build> [repeats] [simulations as a share of the default] [fingerprints: file to write]
+ * bench.ts [repeats] [simulations as a share of the default] [fingerprints: file to write]
  */
 import { writeFileSync } from 'node:fs';
-import { createBot } from '../../src/bots/index.ts';
-import { createRandom, dealFromSeed, Phase, type Engine, type State } from '../../src/engine/index.ts';
-import { ROUND } from '../../src/engine/layout.ts';
-import { BEST_TAGS, BEST_TURNS, createSearchBot } from './bot.ts';
-import { engineFor, search } from './setup.ts';
+import { createBot } from '../src/bots/index.ts';
+import { createEngine, createRandom, dealFromSeed, defaultConfig, Phase, type Engine, type State } from '../src/engine/index.ts';
+import { ROUND } from '../src/engine/layout.ts';
+import { MODULES } from '../src/deck/modules.ts';
+import { BUDGET, C, createSearcher } from '../src/search/index.ts';
 
-const [, , , repeats = '3', part = '1', file] = process.argv;
+const [, , repeats = '3', part = '1', file] = process.argv;
 const ROUNDS = [0, 1, 3, 5, 7, 8];
 
 interface Position { state: State; kind: 'tags' | 'turns'; round: number; seed: number }
@@ -37,25 +37,19 @@ function positions(engine: Engine): Position[] {
 }
 
 const prints: string[] = [];
-const recorded: typeof search = (game, root, options) => {
-  const policy = search(game, root, options);
-  prints.push(policy.map((p) => `${p.action}:${p.share}`).join(' '));
-  return policy;
-};
-
 const times: Record<string, number[]> = {};
 for (const players of [2, 4] as const) {
-  const engine = engineFor(players);
-  const bot = createSearchBot(recorded, {
-    turns: { ...BEST_TURNS, simulations: BEST_TURNS.simulations * +part },
-    tags: { ...BEST_TAGS, simulations: BEST_TAGS.simulations * +part },
-  });
+  const engine = createEngine(defaultConfig(players, MODULES));
+  const searcher = createSearcher(engine);
   const list = positions(engine);
   for (let repeat = -1; repeat < +repeats; repeat++) {
     for (const kind of ['tags', 'turns'] as const) {
       const these = list.filter((p) => p.kind === kind);
       const start = performance.now();
-      for (const p of these) bot.choose(engine, p.state, createRandom(p.seed));
+      for (const p of these) {
+        const policy = searcher.think(p.state, { simulations: BUDGET[kind] * +part, c: C, seed: createRandom(p.seed)(1 << 30) });
+        if (repeat < 0) prints.push(policy.map((q) => `${q.action}:${q.share}`).join(' '));
+      }
       const ms = (performance.now() - start) / these.length;
       if (repeat >= 0) (times[`${players}p ${kind}`] ??= []).push(ms); // the first pass only warms up
     }
