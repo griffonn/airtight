@@ -1,6 +1,7 @@
 /** Games as OpenSpiel's search sees them through bridge.cc: states are handles into a pool. */
 import { createRandom, Phase, type Engine, type State } from '../../src/engine/index.ts';
 import { SHELF, SLOTS } from '../../src/engine/layout.ts';
+import type { Guide } from './guide.ts';
 
 export interface PoolGame {
   readonly players: number;
@@ -50,8 +51,8 @@ interface Node {
   readonly tags: Int32Array;
 }
 
-/** `value` turns the final totals into rewards between -1 and 1. */
-export function airtight(engine: Engine, value: (mine: number, bestOther: number) => number): PoolGame & {
+/** `value` turns the final totals into rewards between -1 and 1. Without a guide: every move, random playouts. */
+export function airtight(engine: Engine, value: (mine: number, bestOther: number) => number, guide?: Guide): PoolGame & {
   start(state: State, seat: number): number;
   inUse(): number;
 } {
@@ -98,6 +99,7 @@ export function airtight(engine: Engine, value: (mine: number, bestOther: number
     start(state, seat) {
       const s = pool.take();
       const n = pool.items[s]!;
+      guide?.reset();
       engine.copy(n.state, state);
       n.h1 = n.h2 = 1;
       n.first = seat;
@@ -119,7 +121,13 @@ export function airtight(engine: Engine, value: (mine: number, bestOther: number
       return phase === Phase.Over ? -1 : phase === Phase.Tags ? (n.first + n.chosen) % players : engine.seat(n.state);
     },
     legal(s, out, at) {
-      const count = engine.legalActions(pool.items[s]!.state, legal);
+      const n = pool.items[s]!;
+      if (guide) {
+        const player = (n.first + n.chosen) % players;
+        const kept = guide.legal(n.state, player, n.h1 === 1 && n.chosen === 0, out, at);
+        if (kept >= 0) return kept;
+      }
+      const count = engine.legalActions(n.state, legal);
       for (let i = 0; i < count; i++) out[at + i] = legal[i]!;
       return count;
     },
@@ -142,13 +150,17 @@ export function airtight(engine: Engine, value: (mine: number, bestOther: number
       const n = pool.items[s]!;
       const random = createRandom(seed);
       engine.copy(scratch, n.state);
-      if (n.chosen > 0) {
+      const leaf = guide?.options.leaf ?? 'playout';
+      if (n.chosen > 0 && leaf !== 'now') {
         const tags = Int32Array.from(n.tags);
         for (let i = n.chosen; i < players; i++) tags[(n.first + i) % players] = engine.sampleAction(scratch, random);
         commitTags(scratch, tags);
       }
-      while (engine.phase(scratch) !== Phase.Over) engine.apply(scratch, engine.sampleAction(scratch, random));
-      score(scratch, out, at);
+      if (leaf === 'playout') {
+        while (engine.phase(scratch) !== Phase.Over) engine.apply(scratch, engine.sampleAction(scratch, random));
+      } else if (leaf === 'round') guide!.playOn(scratch, random);
+      if (engine.phase(scratch) === Phase.Over) score(scratch, out, at);
+      else guide!.judge(scratch, out, at);
     },
     // The path is public except for tags not revealed yet; how many have been chosen is public too.
     key(s, out, at) {
