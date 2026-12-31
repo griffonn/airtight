@@ -1,12 +1,13 @@
 /**
  * Checks and draws the shapes of rooms: node bench/shapes.ts out.png file.ts [more.ts ...]
  * Each file exports ROOMS or MODULES. Checked: size, one piece, hatches on outer edges, mirror symmetry of outline and
- * hatches together, no design twice within a type, and for engines a side that no hatch faces, opposite a hatch: the
+ * hatches together (straight or diagonal), a regular outline (outline.ts), no design twice within a type, and for engines a side that no hatch faces, opposite a hatch: the
  * exhaust. Exits with 1 if anything is wrong.
  */
 import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { outlineOf } from './outline.ts';
 import { DX, DY, exhaustCells, MAX_CELLS, MAX_SIZE } from '../src/engine/geometry/orientations.ts';
 import { ModuleType, type ModuleDef } from '../src/engine/types.ts';
 
@@ -31,6 +32,10 @@ const mirror = ({ cells, hatches, w, h }: Look): Look => ({
 });
 const turn = ({ cells, hatches, w, h }: Look): Look => ({
   cells: cells.map(([x, y]) => [h - 1 - y, x]), hatches: hatches.map(([x, y, s]) => [h - 1 - y, x, (s + 1) & 3]), w: h, h: w,
+});
+/** Swaps rows and columns: the mirror along a diagonal. */
+const flip = ({ cells, hatches, w, h }: Look): Look => ({
+  cells: cells.map(([x, y]) => [y, x]), hatches: hatches.map(([x, y, s]) => [y, x, 3 - s]), w: h, h: w,
 });
 const design = (look: Look) => {
   const keys: string[] = [];
@@ -57,7 +62,11 @@ function problems(m: ModuleDef): string[] {
   }
   if (new Set(m.hatches.map(String)).size !== m.hatches.length || m.hatches.length < 1 || m.hatches.length > 4) found.push('hatches');
   const turned = turn(look);
-  if (key(look) !== key(mirror(look)) && key(turned) !== key(mirror(turned))) found.push('not symmetrical');
+  const same = (a: Look, b: Look) => key(a) === key(b);
+  if (!same(look, mirror(look)) && !same(turned, mirror(turned)) && !same(look, flip(look)) && !same(turned, flip(turned))) {
+    found.push('not symmetrical');
+  }
+  if (outlineOf(m) === null) found.push('irregular outline');
   if (m.type === ModuleType.Engine) {
     const faced = new Set(m.hatches.map((h) => h[2] as number));
     if (![0, 1, 2, 3].some((s) => !faced.has(s) && faced.has(s ^ 2))) found.push('no exhaust side');
@@ -88,7 +97,8 @@ TYPES.forEach((name, type) => {
   if (mine.length === 0) return;
   const outlines = new Set(mine.map((m) => design({ ...lookOf(m), hatches: [] })));
   console.log(`${name}: ${mine.length} rooms, ${outlines.size} outlines; cells ${count(mine.map((m) => m.cells.length))}; `
-    + `hatches ${count(mine.map((m) => m.hatches.length))}`);
+    + `hatches ${count(mine.map((m) => m.hatches.length))}; `
+    + ['rectangle', 'frame', 'round', 'triangle'].map((o) => `${o} ${mine.filter((m) => outlineOf(m) === o).length}`).join(', '));
 });
 console.log(`${rooms.length} rooms, ${wrong} with problems`);
 
