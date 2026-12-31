@@ -12,6 +12,7 @@ import {
   ACTED, ACTIONS_LEFT, AIRTIGHT_MODULES, COINS, COMPLETED, CONTRACT, CONTRACT_POINTS, CONTRACT_TAKEN, CONTRACTS_IN_PLAY, DECK_POSITION,
   DEMAND, DEMANDED, FREE_TUBES, LAST_ROUND, OF_TYPE, PHASE, playerAt, SEAT, SHELF, SLOTS, STATION, TYPES, type Rules,
 } from '../engine/layout.ts';
+import { BREATH } from '../engine/contracts.ts';
 import { moduleOfShape } from '../engine/pieces.ts';
 import { countAround, scorePiece } from '../engine/scoring.ts';
 import { Contract, ModuleType, Phase, type State } from '../engine/index.ts';
@@ -203,7 +204,7 @@ export function createEstimate(rules: Rules, w: Weights): Estimate {
     switch (contract) {
       case Contract.OneOfEach: return f[Fact.Types]! / TYPES;
       case Contract.Birds: return (Math.min(f[Fact.Modules]!, 1) + f[Fact.Pair]!) / 3;
-      case Contract.HoldYourBreath: return f[Fact.Airtight]! / 6;
+      case Contract.HoldYourBreath: return Math.min(f[Fact.Airtight]!, BREATH) / BREATH;
       case Contract.Circles: return Math.min(f[Fact.Modules]!, 3) / 6;
       default: return Math.min(f[Fact.Hug]!, 4) / 4;
     }

@@ -43,7 +43,9 @@ const birdsOfAFeather: IsComplete = (rules, s, player, newest) => {
   return popCount(low) + popCount(high) >= 3;
 };
 
-const holdYourBreath: IsComplete = (_rules, s, player) => s[player + AIRTIGHT_MODULES]! >= 6;
+/** Airtight modules for Hold Your Breath. */
+export const BREATH = 7;
+const holdYourBreath: IsComplete = (_rules, s, player) => s[player + AIRTIGHT_MODULES]! >= BREATH;
 
 // Scratch for the loop search. A set of pieces is two 32-bit words.
 const free = new Int32Array(2); // pieces that may still join the path

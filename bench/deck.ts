@@ -1,5 +1,5 @@
 /**
- * Tries a deck: static checks, then greedy bots against themselves, one game per deal.
+ * Tries a deck: static checks, then bots against themselves, one game per deal: greedy ones, or with --bot search MCTS.
  *
  * node bench/deck.ts <file.ts exporting MODULES> [--players 2] [--bot balanced] [--deals 1000] [--workers 2]
  *                    [--seed 70000000] [--config '{}'] [--weights file.json] [--out result.json]
@@ -17,6 +17,7 @@ import {
 } from '../src/engine/index.ts';
 import { ROUND } from '../src/engine/layout.ts';
 import { createBot, type Bot, type Weights } from '../src/bots/index.ts';
+import { createSearchBot } from '../src/search/index.ts';
 import { ROUND_CAP } from '../src/bots/match.ts';
 import { rejection, report, TYPES } from './deck-checks.ts';
 import { loadDeck, loadWeights } from './files.ts';
@@ -315,7 +316,7 @@ async function main(): Promise<void> {
 if (!isMainThread) {
   const { players, bot, modules, config, weights } = workerData as Setup;
   const engine = createEngine({ ...defaultConfig(players, modules), ...config });
-  const player = createBot(bot, weights);
+  const player = bot === 'search' ? createSearchBot() : createBot(bot, weights);
   parentPort!.on('message', (seed: number) => parentPort!.postMessage(play(engine, player, seed)));
 } else {
   await main();

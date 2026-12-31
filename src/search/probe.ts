@@ -17,6 +17,7 @@ import {
   ACTIONS_LEFT, AIRTIGHT_MODULES, COMPLETED, CONTRACT, CONTRACTS_IN_PLAY, OF_TYPE, REACTOR_USED, STATION, TYPES,
   type Rules,
 } from '../engine/layout.ts';
+import { BREATH } from '../engine/contracts.ts';
 import { moduleOfShape } from '../engine/pieces.ts';
 import { airtightPoints, countAround, scorePiece } from '../engine/scoring.ts';
 import { place, seal } from '../engine/turn.ts';
@@ -288,7 +289,7 @@ export function createProbe(rules: Rules, estimate: Estimate, player: number, si
     switch (contract) {
       case Contract.OneOfEach: return facts[Fact.Types] === TYPES;
       case Contract.Birds: return same > 0 && ofType[type]! >= 2;
-      case Contract.HoldYourBreath: return facts[Fact.Airtight]! >= 6;
+      case Contract.HoldYourBreath: return facts[Fact.Airtight]! >= BREATH;
       case Contract.Circles: return links >= 2 && facts[Fact.Modules]! >= 3;
       default: return facts[Fact.Hug]! >= 4;
     }

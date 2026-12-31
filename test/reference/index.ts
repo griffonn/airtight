@@ -351,7 +351,7 @@ export class Reference implements ReferenceGame {
     switch (contract) {
       case Contract.OneOfEach: return oneOfEach(pieces, modules);
       case Contract.Birds: return birds(pieces, modules);
-      case Contract.HoldYourBreath: return airtightModules(pieces).size >= 6;
+      case Contract.HoldYourBreath: return airtightModules(pieces).size >= 7;
       case Contract.Circles: return hasLoop(pieces);
       case Contract.GroupHug: return groupHug(pieces);
     }

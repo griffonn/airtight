@@ -534,9 +534,9 @@ describe('contracts', () => {
     expect(t.view.players.map((p) => p.contractPoints[0])).toEqual([5, 2]);
   });
 
-  it('One of Each needs all five types, Hold Your Breath six airtight modules', () => {
+  it('One of Each needs all five types, Hold Your Breath seven airtight modules', () => {
     // A chain of two-cell modules westwards, then eastwards, each sealed by the next.
-    const t = chain([Quarters, Garden, Tank, EngineType, Reactor, Quarters, Garden], Contract.HoldYourBreath);
+    const t = chain([Quarters, Garden, Tank, EngineType, Reactor, Quarters, Garden, Tank], Contract.HoldYourBreath);
     expect(t.player(0).contractPoints).toEqual([5, 5, 0]);
   });
 
@@ -563,7 +563,7 @@ function chain(types: ModuleType[], last: Contract) {
     t.tag();
     if (t.view.seat !== 0) t.scavengeAndEnd();
     const slot = t.view.shelf.findIndex((s) => s?.module === i);
-    t.do(buyAction(slot, 0, 13 - 2 * i, 15), END_TURN);
+    t.do(buyAction(slot, 0, (13 - 2 * i) & 31, 15), END_TURN);
     if (t.view.phase === Phase.Turn) t.scavengeAndEnd();
   });
   return t;
