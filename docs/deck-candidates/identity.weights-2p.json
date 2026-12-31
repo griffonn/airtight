@@ -1,0 +1,41 @@
+{
+ "mean": {
+  "rival": 1.2052208711095436,
+  "buyRate": 1.5428883848554564,
+  "horizon": 1.2879502241143477,
+  "coinEarly": 0.5079826848320521,
+  "coinCap": 10.926073933733214,
+  "openFirst": 2.9869119389519825,
+  "openMore": 0.7107559595085693,
+  "openRisk": 0.12066142680663365,
+  "closeChance": 0.8592944722558317,
+  "sealScale": 1.0774023276470073,
+  "freeTube": 1.003743310602733,
+  "action": 3.535212970029963,
+  "contract": 0.14220343256485993,
+  "demandStep": 0.22577482345631064,
+  "tagDeny": 0.3945767589362938,
+  "tagOwn": 0.1441978377492322,
+  "tagNoise": 3.9090635071522155
+ },
+ "spread": {
+  "rival": 0.1,
+  "buyRate": 0.1,
+  "horizon": 0.1,
+  "coinEarly": 0.1,
+  "coinCap": 0.1,
+  "openFirst": 0.15029724745723755,
+  "openMore": 0.1,
+  "openRisk": 0.1,
+  "closeChance": 0.1,
+  "sealScale": 0.1,
+  "freeTube": 0.1,
+  "action": 0.1,
+  "contract": 0.1,
+  "demandStep": 0.10939980333299243,
+  "tagDeny": 0.13899150109997202,
+  "tagOwn": 0.1,
+  "tagNoise": 0.1
+ },
+ "generation": 83
+}
