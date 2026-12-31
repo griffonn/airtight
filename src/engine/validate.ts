@@ -51,6 +51,7 @@ export function validate(config: Config, pricing: PricingRule): void {
     'contractFirst', 'contractLater', 'demandPoints', 'coinsPerPoint',
   ] as const;
   for (const name of numbers) if (!isCount(config[name])) fail(`${name} must be a whole number of at least 0, not ${config[name]}`);
+  if (typeof config.tubeTakesAction !== 'boolean') fail('tubeTakesAction must be true or false');
   if (config.deckPerPlayer < 1) fail('deckPerPlayer must be at least 1');
   config.modules.forEach((m, i) => {
     const problem = moduleProblem(m);

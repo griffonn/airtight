@@ -376,6 +376,21 @@ describe('tubes', () => {
     expect(t.player(0).coins).toBe(0);
   });
 
+  it('take the action when the config says so, unless they are free', () => {
+    const tank = mod(Tank, ['##'], '10E');
+    const t = game([tank], { config: { tubeTakesAction: true } }).tag();
+    const other = t.view.seat;
+    t.do(crossingWest);
+    expect(t.view).toMatchObject({ actionsLeft: 0, mayEndTurn: true, tubeBought: true });
+    expect(t.engine.isLegal(t.state, SCAVENGE)).toBe(false);
+    t.do(END_TURN);
+    expect(t.view.seat).not.toBe(other);
+    t.do(buy(0, WEST)); // the tank seals and gives a free tube
+    expect(t.view.actionsLeft).toBe(0);
+    t.do(tubeAction(TubeShape.Crossing, 0, 16, 14));
+    expect(t.engine.isLegal(t.state, crossingEast)).toBe(false);
+  });
+
   it('need the coins', () => {
     const t = game([], { config: { startCoins: 1 } }).tag();
     expect(t.engine.isLegal(t.state, crossingWest)).toBe(false);

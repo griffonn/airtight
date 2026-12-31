@@ -118,7 +118,8 @@ export function createGuide(engine: Engine, options: GuideOptions): Guide {
 
   const mayTube = (s: State, seat: number) => {
     const player = playerAt(rules, seat);
-    return s[player + FREE_TUBES]! > 0 || (s[TUBE_BOUGHT] === 0 && s[player + COINS]! >= config.tubeCost);
+    if (s[player + FREE_TUBES]! > 0) return true;
+    return s[TUBE_BOUGHT] === 0 && s[player + COINS]! >= config.tubeCost && (!config.tubeTakesAction || s[ACTIONS_LEFT]! > 0);
   };
 
   function margin(s: State, seat: number): number {
@@ -127,7 +128,7 @@ export function createGuide(engine: Engine, options: GuideOptions): Guide {
     return estimate.value(s, seat) - rivalWeight * rival;
   }
 
-  /** Buy the room that looks best in its best spot, or scavenge; then one tube if it helps; end. */
+  /** The best of: a room in its best spot, scavenging, a bought tube if that takes the action. Then one tube if it helps; end. */
   function cheapTurn(s: State): void {
     const seat = engine.seat(s);
     while (s[ACTIONS_LEFT]! > 0) {
@@ -144,6 +145,14 @@ export function createGuide(engine: Engine, options: GuideOptions): Guide {
         engine.apply(after, action);
         const v = margin(after, seat);
         if (v > top) [top, choice] = [v, action];
+      }
+      if (config.tubeTakesAction && s[playerAt(rules, seat) + FREE_TUBES] === 0 && mayTube(s, seat)) {
+        const spots = best(s, -1, Math.max(1, options.tubes));
+        if (spots.length > 0) {
+          engine.copy(after, s);
+          engine.apply(after, spots[0]!);
+          if (margin(after, seat) > top) choice = spots[0]!;
+        }
       }
       engine.apply(s, choice);
     }

@@ -28,6 +28,7 @@ for (let deal = +first!; deal < +first! + +deals!; deal++) {
   const buys: object[] = [];
   const turns: object[] = [];
   const topShares: number[] = [];
+  const tubesBought = new Array<number>(players).fill(0);
   let fresh = true; // at the start of a turn
   while (engine.phase(state) !== Phase.Over) {
     const seat = engine.seat(state);
@@ -63,6 +64,7 @@ for (let deal = +first!; deal < +first! + +deals!; deal++) {
         buys.push({ position: position(seat), order: (seat - view.startSeat + players) % players, own: on[seat],
           top: Math.max(...on.filter((_, s) => s !== seat)), age, type: engine.config.modules[module]!.type });
       }
+      if (actionKind(action) === ActionKind.Tube && view.players[seat]!.freeTubes === 0) tubesBought[seat]!++;
       if (action === ActionKind.EndTurn) fresh = true;
     }
     engine.apply(state, action);
@@ -77,6 +79,7 @@ for (let deal = +first!; deal < +first! + +deals!; deal++) {
     modules: byPosition((s) => view.players[s]!.pieces.filter((p) => p.kind === 'module').length),
     airtight: byPosition((s) => view.players[s]!.pieces.filter((p) => p.airtight).length),
     tubes: byPosition((s) => view.players[s]!.pieces.filter((p) => p.kind === 'tube').length),
+    tubesBought: byPosition((s) => tubesBought[s]!),
     tagTopShare: topShares.reduce((a, b) => a + b, 0) / Math.max(1, topShares.length), turns, buys,
   }));
 }

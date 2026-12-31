@@ -58,6 +58,8 @@ export interface Config {
   readonly startCoins: number;
   readonly scavengeCoins: number;
   readonly tubeCost: number;
+  /** Whether buying a tube takes an action, like a purchase or scavenging. Free tubes never do. */
+  readonly tubeTakesAction: boolean;
   readonly engineCoinsPerHatch: number;
   readonly neighbourPoints: number;
   readonly contractFirst: number;

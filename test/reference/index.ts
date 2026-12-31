@@ -186,7 +186,9 @@ export class Reference implements ReferenceGame {
 
   mayTube(): boolean {
     const player = this.current();
-    return player.freeTubes > 0 || (!this.tubeBought && player.coins >= this.config.tubeCost);
+    if (player.freeTubes > 0) return true;
+    if (this.config.tubeTakesAction && this.actionsLeft === 0) return false;
+    return !this.tubeBought && player.coins >= this.config.tubeCost;
   }
 
   legalActions(): Action[] {
@@ -298,9 +300,14 @@ export class Reference implements ReferenceGame {
       player.freeTubes--;
       this.events.push('free tube used');
     } else {
-      if (this.tubeBought || player.coins < this.config.tubeCost) throw new Error('reference: illegal tube');
+      if (!this.mayTube()) throw new Error('reference: illegal tube');
       player.coins -= this.config.tubeCost;
       this.tubeBought = true;
+      if (this.config.tubeTakesAction) {
+        this.actionsLeft--;
+        this.acted = true;
+        this.events.push('tube bought with an action');
+      }
     }
     player.pieces.push(found.piece);
     if (player.pieces.length === MAX_PIECES) this.events.push('64 pieces reached');

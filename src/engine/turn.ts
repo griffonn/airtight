@@ -34,7 +34,9 @@ function mayBuy(rules: Rules, s: Int32Array, player: number, slot: number): bool
 }
 
 function mayPlaceTube(rules: Rules, s: Int32Array, player: number): boolean {
-  return s[player + FREE_TUBES]! > 0 || (s[TUBE_BOUGHT] === 0 && s[player + COINS]! >= rules.config.tubeCost);
+  if (s[player + FREE_TUBES]! > 0) return true;
+  const { tubeCost, tubeTakesAction } = rules.config;
+  return s[TUBE_BOUGHT] === 0 && s[player + COINS]! >= tubeCost && (!tubeTakesAction || s[ACTIONS_LEFT]! > 0);
 }
 
 const hasRoom = (s: Int32Array, player: number) => pieceCount(s, player + STATION) < MAX_PIECES;
@@ -143,6 +145,10 @@ export function applyTurnAction(rules: Rules, s: Int32Array, action: Action): vo
     else {
       s[player + COINS]! -= rules.config.tubeCost;
       s[TUBE_BOUGHT] = 1;
+      if (rules.config.tubeTakesAction) {
+        s[ACTIONS_LEFT]!--;
+        s[ACTED] = 1;
+      }
     }
     place(rules, s, player, TUBE_SHAPES + actionSlot(action), action);
     return;

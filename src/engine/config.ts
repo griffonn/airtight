@@ -11,6 +11,7 @@ export function defaultConfig(players: 2 | 3 | 4, modules: readonly ModuleDef[])
     startCoins: 10,
     scavengeCoins: 5,
     tubeCost: 2,
+    tubeTakesAction: false,
     engineCoinsPerHatch: 2,
     neighbourPoints: 2,
     contractFirst: 5,

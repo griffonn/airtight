@@ -42,6 +42,7 @@ const RARE: readonly string[] = [
   'purchase affordable only thanks to the bounty',
   'tag tie between rivals',
   'free tube used',
+  'tube bought with an action',
   'round without a purchase',
   'five rounds without a purchase in a row',
   'purchase after five rounds without one',
