@@ -2,12 +2,14 @@
  * Retunes the weights for a config. Resumable: run it until the generations are done, then confirm.
  * node bench/tune.ts --players 2 [--config '{...}'] --state file.json [--minutes 2.5] [--population 16] [--deals 12]
  * node bench/tune.ts --players 2 [--config '{...}'] --state file.json --confirm 300 [--write]
+ * --deck file.ts tunes for the MODULES that file exports instead of the game's deck; no --write then.
  * --confirm plays the tuned weights in one seat against the stored ones on deals never used for tuning, next to the
  * stored ones against themselves on the same deals (with 3 or 4 players equals do not have a margin of 0). --write
  * stores the tuned weights in src/bots/weights.json if they did better.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { loadDeck } from './files.ts';
 import { createPool } from './pool.ts';
 import { summarise } from '../src/bots/match.ts';
 import { startTuning, tuneGeneration, type TuneState } from '../src/bots/tune.ts';
@@ -18,6 +20,7 @@ const { values } = parseArgs({
     players: { type: 'string', default: '2' },
     config: { type: 'string', default: '{}' },
     state: { type: 'string' },
+    deck: { type: 'string' },
     minutes: { type: 'string', default: '2.5' },
     population: { type: 'string', default: '16' },
     deals: { type: 'string', default: '12' },
@@ -27,7 +30,8 @@ const { values } = parseArgs({
   },
 });
 const players = Number(values.players) as 2 | 3 | 4;
-const config = { ...JSON.parse(values.config), players };
+if (values.deck && values.write) throw new Error('--write stores weights for the current deck only; drop --deck or --write');
+const config = { ...JSON.parse(values.config), players, ...(values.deck && { modules: await loadDeck(values.deck) }) };
 const file = values.state ?? `tune-${players}p.json`;
 const state: TuneState = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : startTuning(weightsFor(players));
 const pool = createPool(Number(values.workers));

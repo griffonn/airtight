@@ -61,3 +61,13 @@ First bot's win share ± standard error, one seat against copies of the second. 
 - Speed (`balanced`, 3 workers): 89 (2p), 58 (3p), 38 (4p) games/s.
 
 Weights were tuned with `balanced` only, so other policies play turns with the same judgment.
+
+## Trying another deck
+
+    node bench/deck.ts my-deck.ts --players 2 --out a.json   # static checks, self-play, worth per card, verdict
+    node bench/deck.ts --compare a.json b.json
+    node bench/tune.ts --players 2 --deck my-deck.ts --state my.json   # repeat, then: deck.ts ... --weights my.json
+
+The file exports `MODULES`, like `src/deck/modules.ts`. Stored weights were tuned on the current deck, so tune before
+judging a very different one. **Worth** is what a card adds to its owner's score against the table, before its price
+(`bench/worth.ts` says what it can't tell). The search trial takes `AIRTIGHT_DECK=my-deck.ts`.

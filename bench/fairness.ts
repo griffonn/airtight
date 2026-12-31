@@ -10,7 +10,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
+import { isMainThread, parentPort, workerData } from 'node:worker_threads';
 import {
   actionKind, ActionKind, actionPermutation, actionSlot, createEngine, createRandom, dealFromSeed, defaultConfig, Phase,
   type Config, type Engine,
@@ -22,20 +22,12 @@ import { ROUND_CAP } from '../src/bots/match.ts';
 import { ORDERS } from '../src/bots/tags/balanced.ts';
 import { roomWorth } from '../src/bots/tags/worth.ts';
 import { MODULES } from '../src/deck/modules.ts';
+import { add, figuresOf, runDeals, type Sums } from './sums.ts';
 
 const MIXED = ['balanced', 'oldest', 'deny', 'cheap'];
 const TYPES = ['quarters', 'garden', 'tank', 'engine', 'reactor'];
 const CONTRACTS = ['one-of-each', 'birds', 'hold-breath', 'circles', 'group-hug'];
 const PARTS = ['printed', 'neighbours', 'blocked', 'quarters', 'gardens', 'contracts', 'demand', 'coins', 'total'] as const;
-
-/** Sum and count per figure. */
-type Sums = Record<string, [number, number]>;
-
-function add(sums: Sums, key: string, value: number, count = 1): void {
-  const s = (sums[key] ??= [0, 0]);
-  s[0] += value;
-  s[1] += count;
-}
 
 const mean = (values: readonly number[]) => values.reduce((a, b) => a + b, 0) / values.length;
 
@@ -254,37 +246,11 @@ async function main(): Promise<void> {
   const players = Number(values.players) as 2 | 3 | 4;
   const deals = Number(values.deals);
   const config = JSON.parse(values.config) as Partial<Config>;
-  const results = new Array<Sums>(deals);
-  let next = 0;
-  await Promise.all(Array.from({ length: Number(values.workers) }, () => new Promise<void>((resolve, reject) => {
-    const worker = new Worker(new URL(import.meta.url), { workerData: { players, bot: values.bot, config } satisfies Setup });
-    let at = 0;
-    const give = () => {
-      if (next >= deals) return void worker.terminate().then(() => resolve());
-      at = next++;
-      worker.postMessage(Number(values.seed) + at);
-    };
-    worker.on('message', (sums: Sums) => {
-      results[at] = sums;
-      give();
-    });
-    worker.on('error', reject);
-    give();
-  })));
-
-  const figures: Record<string, [mean: number, error: number]> = {};
-  for (const key of [...new Set(results.flatMap((r) => Object.keys(r)))].sort()) {
-    let sum = 0;
-    let count = 0;
-    for (const r of results) {
-      sum += r[key]?.[0] ?? 0;
-      count += r[key]?.[1] ?? 0;
-    }
-    const ratio = sum / count;
-    let squares = 0;
-    for (const r of results) squares += ((r[key]?.[0] ?? 0) - ratio * (r[key]?.[1] ?? 0)) ** 2;
-    figures[key] = [ratio, Math.sqrt((squares * deals) / (deals - 1)) / count];
-  }
+  const results = await runDeals<Sums>(
+    new URL(import.meta.url), { players, bot: values.bot, config } satisfies Setup,
+    Number(values.seed), deals, Number(values.workers),
+  );
+  const figures = figuresOf(results);
   console.log(`${players} players, ${values.bot}, ${deals} deals from ${values.seed}, config ${values.config}`);
   for (const [key, [m, e]] of Object.entries(figures)) console.log(`${key.padEnd(36)} ${m.toFixed(3)} ±${e.toFixed(3)}`);
   if (values.out) writeFileSync(values.out, JSON.stringify({ players, bot: values.bot, config, deals, figures }));
