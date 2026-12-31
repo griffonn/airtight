@@ -8,7 +8,7 @@ import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { outlineOf } from './outline.ts';
-import { DX, DY, exhaustCells, MAX_CELLS, MAX_SIZE } from '../src/engine/geometry/orientations.ts';
+import { DX, DY, exhaustCells, MAX_BREADTH, MAX_CELLS, MAX_SIZE } from '../src/engine/geometry/orientations.ts';
 import { ModuleType, type ModuleDef } from '../src/engine/types.ts';
 
 const TYPES = ['Quarters', 'Garden', 'Tank', 'Engine', 'Reactor'];
@@ -46,11 +46,18 @@ const design = (look: Look) => {
   return keys.sort()[0]!;
 };
 
+/** Whether a hatch looks into the opening of a half-ring, that is, into its own box. */
+function looksInside(m: ModuleDef, [x, y, s]: Hatch): boolean {
+  const { w, h } = lookOf(m);
+  const [cx, cy] = [x + DX[s]!, y + DY[s]!];
+  return cx >= 0 && cy >= 0 && cx < w && cy < h;
+}
+
 function problems(m: ModuleDef): string[] {
   const found: string[] = [];
   const look = lookOf(m);
   const cells = new Set(m.cells.map(String));
-  if (m.cells.length < 2 || m.cells.length > MAX_CELLS || look.w > MAX_SIZE || look.h > MAX_SIZE) found.push('size');
+  if (m.cells.length < 2 || m.cells.length > MAX_CELLS || Math.max(look.w, look.h) > MAX_SIZE || Math.min(look.w, look.h) > MAX_BREADTH) found.push('size');
   const reached = new Set([String(m.cells[0])]);
   for (const cell of reached) {
     const [x, y] = cell.split(',').map(Number) as [number, number];
@@ -67,6 +74,7 @@ function problems(m: ModuleDef): string[] {
     found.push('not symmetrical');
   }
   if (outlineOf(m) === null) found.push('irregular outline');
+  if (outlineOf(m) === 'half-ring' && !m.hatches.some((h) => looksInside(m, h))) found.push('half-ring without an inner hatch');
   if (m.type === ModuleType.Engine) {
     const faced = new Set(m.hatches.map((h) => h[2] as number));
     if (![0, 1, 2, 3].some((s) => !faced.has(s) && faced.has(s ^ 2))) found.push('no exhaust side');
@@ -98,7 +106,7 @@ TYPES.forEach((name, type) => {
   const outlines = new Set(mine.map((m) => design({ ...lookOf(m), hatches: [] })));
   console.log(`${name}: ${mine.length} rooms, ${outlines.size} outlines; cells ${count(mine.map((m) => m.cells.length))}; `
     + `hatches ${count(mine.map((m) => m.hatches.length))}; `
-    + ['rectangle', 'frame', 'round', 'triangle'].map((o) => `${o} ${mine.filter((m) => outlineOf(m) === o).length}`).join(', '));
+    + ['rectangle', 'circle', 'triangle', 'half-ring'].map((o) => `${o} ${mine.filter((m) => outlineOf(m) === o).length}`).join(', '));
 });
 console.log(`${rooms.length} rooms, ${wrong} with problems`);
 
@@ -138,9 +146,9 @@ TYPES.forEach((name, type) => {
   if (mine.length === 0) return;
   html += `<h2 style="margin:14px 0 6px;color:${COLOURS[type]}">${name}</h2><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px">`;
   for (const m of mine) {
-    html += `<div style="background:#16223a;border-radius:8px;height:232px;text-align:center;padding-top:7px"><b>${text(m.name)}</b>`
+    html += `<div style="background:#16223a;border-radius:8px;height:262px;text-align:center;padding-top:7px"><b>${text(m.name)}</b>`
       + `<div style="font-size:11px;color:#9fb0c8">${m.cells.length} squares, ${m.hatches.length} hatch${m.hatches.length > 1 ? 'es' : ''}</div>`
-      + `<div style="height:186px;display:flex;align-items:center;justify-content:center">${draw(m)}</div></div>`;
+      + `<div style="height:216px;display:flex;align-items:center;justify-content:center">${draw(m)}</div></div>`;
   }
   html += '</div>';
 });

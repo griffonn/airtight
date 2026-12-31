@@ -1,8 +1,9 @@
 /** Every rotation and mirroring of every shape, precomputed as flat tables. */
 import type { Shape } from '../types.ts';
 
-export const MAX_SIZE = 5; // width and height of any oriented shape
-export const MAX_CELLS = 16;
+export const MAX_SIZE = 6; // the longer side of any shape
+export const MAX_BREADTH = 4; // its shorter side
+export const MAX_CELLS = MAX_SIZE * MAX_BREADTH;
 export const MAX_HATCHES = 4;
 export const HALO_ROWS = MAX_SIZE + 2;
 

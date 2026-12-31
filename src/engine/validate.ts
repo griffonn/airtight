@@ -1,5 +1,5 @@
 /** Rejects configurations the engine or the rules cannot handle. */
-import { DX, DY, exhaustCells, MAX_CELLS, MAX_HATCHES, MAX_SIZE } from './geometry/orientations.ts';
+import { DX, DY, exhaustCells, MAX_BREADTH, MAX_CELLS, MAX_HATCHES, MAX_SIZE } from './geometry/orientations.ts';
 import type { Config, ModuleDef, PricingRule } from './types.ts';
 
 const TYPE_NAMES = ['quarters', 'garden', 'tank', 'engine', 'reactor'];
@@ -17,7 +17,7 @@ function moduleProblem(m: ModuleDef): string | null {
   if (Math.min(...xs) !== 0 || Math.min(...ys) !== 0) return 'is not moved to x = 0, y = 0';
   const width = Math.max(...xs) + 1;
   const height = Math.max(...ys) + 1;
-  if (Math.max(width, height) > MAX_SIZE) return `does not fit in ${MAX_SIZE}x${MAX_SIZE}`;
+  if (Math.max(width, height) > MAX_SIZE || Math.min(width, height) > MAX_BREADTH) return `does not fit in ${MAX_BREADTH}x${MAX_SIZE}`;
   const reached = new Set([key(...m.cells[0]!)]);
   for (const cell of reached) {
     const [x, y] = cell.split(',').map(Number) as [number, number];
