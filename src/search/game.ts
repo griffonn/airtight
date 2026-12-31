@@ -43,7 +43,6 @@ export function createAirtight(
   const { players } = rules;
   const compact = createRules(rules.config, rules.pricing, COMPACT_PLAYER);
   const boards = createBoards(rules, compact, estimate, { modules: guide.keep, tubes: guide.tubes });
-  const { roundsLeft } = estimate.parts;
   const { rival: rivalWeight } = estimate.weights;
 
   const root = new Int32Array(compact.stateSize);
@@ -66,11 +65,6 @@ export function createAirtight(
   };
   const apply = (s: State, action: Action) => applyAction(compact, s, action, boards.put);
 
-  function valueAll(s: State): void {
-    const rounds = roundsLeft(s);
-    for (let seat = 0; seat < players; seat++) values[seat] = boards.value(s, seat, rounds);
-  }
-
   function bestRival(seat: number): number {
     let best = -Infinity;
     for (let other = 0; other < players; other++) if (other !== seat) best = Math.max(best, values[other]!);
@@ -81,7 +75,7 @@ export function createAirtight(
   function worthOf(s: State, seat: number, action: Action): number {
     after.set(s);
     apply(after, action);
-    valueAll(after);
+    boards.values(after, values);
     return values[seat]! - rivalWeight * bestRival(seat);
   }
 
@@ -110,8 +104,10 @@ export function createAirtight(
       if (boards.length(list) > 0) {
         after.set(s);
         apply(after, boards.action(list, 0));
-        const rounds = roundsLeft(s);
-        if (boards.value(after, seat, rounds) > boards.value(s, seat, rounds)) s.set(after);
+        boards.values(s, values);
+        const without = values[seat]!;
+        boards.values(after, values);
+        if (values[seat]! > without) s.set(after);
       }
     }
     apply(s, END_TURN);
@@ -128,7 +124,7 @@ export function createAirtight(
 
   /** Rewards from the final score, or from the estimate if the game is not over. */
   function judge(s: State, out: Float64Array): void {
-    valueAll(s); // after the last round, the estimate is the score
+    boards.values(s, values); // after the last round, the estimate is the score
     for (let seat = 0; seat < players; seat++) {
       const rival = bestRival(seat);
       out[seat] = s[PHASE] === Phase.Over ? reward(values[seat]!, rival) : Math.tanh((values[seat]! - rival) / guide.scale);

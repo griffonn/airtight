@@ -33,13 +33,15 @@ export type OpenPiece = Float64Array;
 export const Open = { Hatches: 0, Chance: 1, Points: 2, Coins: 3 } as const;
 
 export interface EstimateParts {
-  roundsLeft(state: State): number;
+  /** How far the game is, as a small whole number: 0 in the last round, more the more cards are left. */
+  stage(state: State): number;
+  readonly stages: number;
   /** Changes only when another piece touches this one. `player` is the offset of the player's block. */
   openPiece(state: State, player: number, piece: number, out: OpenPiece): void;
   /** What sealing a module pays, given its chance, points and coins. */
-  sealWorth(chance: number, points: number, coins: number, rounds: number): number;
+  sealWorth(chance: number, points: number, coins: number, stage: number): number;
   /** All open hatches of a station; `sealable` is the sum of sealWorth in the order of the pieces. */
-  hatchWorth(open: number, sealable: number, rounds: number): number;
+  hatchWorth(open: number, sealable: number, stage: number): number;
   /**
    * How far a contract has come. With `low` and `high`, only through the pieces in that set: the newest one and those it
    * touches are enough if the progress before it is known, because progress never falls.
@@ -47,10 +49,10 @@ export interface EstimateParts {
   progress(state: State, player: number, contract: number, low?: number, high?: number): number;
   contractWorth(state: State, index: number, progress: number): number;
   /** One demanded type, given how many modules of it I have and the best rival has. */
-  demandWorth(mine: number, rival: number, rounds: number): number;
+  demandWorth(mine: number, rival: number, stage: number): number;
   /** Puts it together. `points` is the station's score without contracts, `contracts` the sum of contractWorth. */
   total(
-    state: State, player: number, seat: number, rounds: number, points: number, demand: number, hatches: number,
+    state: State, player: number, seat: number, stage: number, points: number, demand: number, hatches: number,
     contracts: number,
   ): number;
 }
@@ -60,20 +62,22 @@ export function createEstimate(rules: Rules, w: Weights): Estimate {
   const table = rules.orientations;
   const pointsPerCoin = config.coinsPerPoint > 0 ? 1 / config.coinsPerPoint : 0;
 
-  /** Rounds still to be played after this one, guessed from the cards left. */
-  function roundsLeft(s: State): number {
+  function stage(s: State): number {
     if (s[LAST_ROUND]) return 0;
     let cards = rules.deckSize - s[DECK_POSITION]!;
     for (let slot = 0; slot < SLOTS; slot++) if (s[SHELF + slot]! >= 0) cards++;
-    return Math.max(1, (cards - SLOTS) / (players * w.buyRate));
+    return cards;
   }
 
-  /** 1 while the game is young, falling to 0 in the last round. */
-  const youthAt = (rounds: number) => Math.min(1, rounds / w.horizon);
-  /** 1 while there is still a turn or two to finish things. */
-  const reachAt = (rounds: number) => Math.min(1, rounds / 2);
+  const stages = rules.deckSize + SLOTS + 1;
+  /** Rounds still to be played after this one, guessed from the cards left. */
+  const roundsLeft = (cards: number) => (cards === 0 ? 0 : Math.max(1, (cards - SLOTS) / (players * w.buyRate)));
+  /** By stage: 1 while the game is young, falling to 0 in the last round. */
+  const young = Float64Array.from({ length: stages }, (_, cards) => Math.min(1, roundsLeft(cards) / w.horizon));
+  /** By stage: 1 while there is still a turn or two to finish things. */
+  const reach = Float64Array.from({ length: stages }, (_, cards) => Math.min(1, roundsLeft(cards) / 2));
 
-  const coinWorth = (s: State) => pointsPerCoin + w.coinEarly * youthAt(roundsLeft(s));
+  const coinWorth = (s: State) => pointsPerCoin + w.coinEarly * young[stage(s)]!;
 
   const countOfType = (s: State, player: number, type: number) =>
     popCount(s[player + OF_TYPE + 2 * type]!) + popCount(s[player + OF_TYPE + 2 * type + 1]!);
@@ -119,26 +123,26 @@ export function createEstimate(rules: Rules, w: Weights): Estimate {
     sealBonus(s, station, piece, shape, module, out);
   }
 
-  const sealWorth = (chance: number, points: number, coins: number, rounds: number) =>
-    chance * (coins > 0 ? coins * (pointsPerCoin + w.coinEarly * youthAt(rounds)) : points);
+  const sealWorth = (chance: number, points: number, coins: number, at: number) =>
+    chance * (coins > 0 ? coins * (pointsPerCoin + w.coinEarly * young[at]!) : points);
 
   /** Open hatches: room to build, the risk of dead ends, and the modules that could still be sealed. */
-  function hatchWorth(open: number, sealable: number, rounds: number): number {
+  function hatchWorth(open: number, sealable: number, at: number): number {
     const room = open === 0 ? 0 : w.openFirst + w.openMore * Math.min(open - 1, 3);
-    return youthAt(rounds) * (room - w.openRisk * open) + reachAt(rounds) * w.sealScale * sealable;
+    return young[at]! * (room - w.openRisk * open) + reach[at]! * w.sealScale * sealable;
   }
 
   const one: OpenPiece = new Float64Array(4);
 
-  function hatches(s: State, player: number, rounds: number): number {
+  function hatches(s: State, player: number, at: number): number {
     let open = 0;
     let sealable = 0;
     for (let piece = 0, count = pieceCount(s, player + STATION); piece < count; piece++) {
       openPiece(s, player, piece, one);
       open += one[Open.Hatches]!;
-      if (one[Open.Chance]! > 0) sealable += sealWorth(one[Open.Chance]!, one[Open.Points]!, one[Open.Coins]!, rounds);
+      if (one[Open.Chance]! > 0) sealable += sealWorth(one[Open.Chance]!, one[Open.Points]!, one[Open.Coins]!, at);
     }
-    return hatchWorth(open, sealable, rounds);
+    return hatchWorth(open, sealable, at);
   }
 
   /** How far a contract has come, 0 to 1. Rough on purpose. */
@@ -191,14 +195,13 @@ export function createEstimate(rules: Rules, w: Weights): Estimate {
   }
 
   /** Early on a demand is a race, not yet points: blend the rule with a chance that grows with the lead. */
-  function demandWorth(mine: number, rival: number, rounds: number): number {
-    const young = youthAt(rounds);
+  function demandWorth(mine: number, rival: number, at: number): number {
     const now = mine > 0 && mine >= rival ? 1 : 0;
     const chance = Math.max(0, Math.min(1, 1 / players + w.demandStep * (mine - rival)));
-    return config.demandPoints * ((1 - young) * now + young * chance);
+    return config.demandPoints * ((1 - young[at]!) * now + young[at]! * chance);
   }
 
-  function demand(s: State, seat: number, rounds: number): number {
+  function demand(s: State, seat: number, at: number): number {
     let total = 0;
     for (let i = 0; i < DEMANDED; i++) {
       const type = s[DEMAND + i]!;
@@ -206,25 +209,25 @@ export function createEstimate(rules: Rules, w: Weights): Estimate {
       for (let other = 0; other < players; other++) {
         if (other !== seat) rival = Math.max(rival, countOfType(s, playerAt(rules, other), type));
       }
-      total += demandWorth(countOfType(s, playerAt(rules, seat), type), rival, rounds);
+      total += demandWorth(countOfType(s, playerAt(rules, seat), type), rival, at);
     }
     return total;
   }
 
   function total(
-    s: State, player: number, seat: number, rounds: number, points: number, demanded: number, hatched: number,
+    s: State, player: number, seat: number, at: number, points: number, demanded: number, hatched: number,
     contracted: number,
   ): number {
     let score = points;
     for (let i = 0; i < CONTRACTS_IN_PLAY; i++) score += s[player + CONTRACT_POINTS + i]!;
     const coins = s[player + COINS]!;
-    score += rounds === 0 ? (pointsPerCoin && Math.floor(coins / config.coinsPerPoint)) : coins * pointsPerCoin;
-    score += w.coinEarly * youthAt(rounds) * Math.min(coins, w.coinCap);
+    score += at === 0 ? (pointsPerCoin && Math.floor(coins / config.coinsPerPoint)) : coins * pointsPerCoin;
+    score += w.coinEarly * young[at]! * Math.min(coins, w.coinCap);
     score += demanded;
     // An extra action not used yet.
     if (s[PHASE] === Phase.Turn && s[SEAT] === seat && s[ACTED]) score += w.action * s[ACTIONS_LEFT]!;
-    if (rounds === 0) return score;
-    return score + hatched + reachAt(rounds) * (w.freeTube * Math.min(s[player + FREE_TUBES]!, 3) + w.contract * contracted);
+    if (at === 0) return score;
+    return score + hatched + reach[at]! * (w.freeTube * Math.min(s[player + FREE_TUBES]!, 3) + w.contract * contracted);
   }
 
   /** The station's score as it stands, without contracts. */
@@ -236,12 +239,11 @@ export function createEstimate(rules: Rules, w: Weights): Estimate {
 
   function value(s: State, seat: number): number {
     const player = playerAt(rules, seat);
-    const rounds = roundsLeft(s);
-    const last = rounds === 0;
-    return total(s, player, seat, rounds, stationPoints(s, player), demand(s, seat, rounds),
-      last ? 0 : hatches(s, player, rounds), last ? 0 : contracts(s, player));
+    const at = stage(s);
+    return total(s, player, seat, at, stationPoints(s, player), demand(s, seat, at),
+      at === 0 ? 0 : hatches(s, player, at), at === 0 ? 0 : contracts(s, player));
   }
 
-  const parts = { roundsLeft, openPiece, sealWorth, hatchWorth, progress, contractWorth, demandWorth, total };
+  const parts = { stage, stages, openPiece, sealWorth, hatchWorth, progress, contractWorth, demandWorth, total };
   return { weights: w, value, coinWorth, parts };
 }
