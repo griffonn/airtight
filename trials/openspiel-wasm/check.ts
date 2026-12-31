@@ -1,7 +1,11 @@
 /** Is the search right on a game with a known answer, does hidden information stay hidden, and how fast is it? */
 import { createRandom, dealFromSeed, Phase } from '../../src/engine/index.ts';
 import { BEST_TAGS, BEST_TURNS, createSearchBot } from './bot.ts';
+import { createBot } from '../../src/bots/index.ts';
+import { SEAT, SLOTS, TAGS } from '../../src/engine/layout.ts';
+import { createSearcher } from '../../src/search/index.ts';
 import { airtight, matrixGame } from './games.ts';
+import { createGuide } from './guide.ts';
 import { engineFor, search, value } from './setup.ts';
 
 // Rock-paper-scissors where rock beating scissors counts double. Best play: 1/4 rock, 1/2 paper, 1/4 scissors.
@@ -49,4 +53,32 @@ for (const phase of [Phase.Tags, Phase.Turn]) {
     return bot.choose(engine, s, createRandom(5));
   });
   console.log(`search bot, ${phase === Phase.Tags ? 'tags' : 'turn'}: hidden information unused:`, actions[0] === actions[1]);
+}
+
+// Our own search in src/search must be OpenSpiel's, move for move: same visits for every action of every decision.
+for (const players of [2, 3, 4] as const) {
+  const engine = engineFor(players);
+  const searcher = createSearcher(engine);
+  const guided = airtight(engine, value, createGuide(engine, BEST_TURNS));
+  const greedy = createBot('deny');
+  let decisions = 0;
+  let equal = 0;
+  for (let deal = 50_200_000; deal < 50_200_002; deal++) {
+    const s = engine.allocState();
+    engine.newGame(s, dealFromSeed(engine.config, deal));
+    const random = createRandom(deal);
+    for (; engine.phase(s) !== Phase.Over; engine.apply(s, greedy.choose(engine, s, random))) {
+      const root = s.slice();
+      if (engine.phase(s) === Phase.Tags) {
+        root.fill(0, TAGS, TAGS + 4 * SLOTS);
+        root[SEAT] = 0;
+      }
+      const options = { simulations: 400, c: 0.2, seed: random(1 << 30) };
+      const theirs = search(guided, guided.start(root, engine.seat(s)), options);
+      const ours = searcher.think(s, { ...options, decide: false, reuse: false });
+      decisions++;
+      if (theirs.every((p, i) => p.action === ours[i]!.action && p.share === ours[i]!.share)) equal++;
+    }
+  }
+  console.log(`src/search for ${players} players: ${equal} of ${decisions} decisions have exactly OpenSpiel's visits`);
 }

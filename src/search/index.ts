@@ -8,6 +8,7 @@ import { createAirtight, type Guide } from './game.ts';
 import { createTree, type Policy, type SearchOptions } from './tree.ts';
 
 export { createAirtight, type Guide } from './game.ts';
+export { mergePolicies } from './merge.ts';
 export { createTree, type Policy, type SearchGame, type SearchOptions, type Tree } from './tree.ts';
 
 export const GUIDE: Guide = { keep: 2, tubes: 3, rounds: 1, finish: true, scale: 15 };

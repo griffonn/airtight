@@ -3,19 +3,33 @@
  * JSON line per deal is appended to <out>; a summary of the whole file is printed.
  * search-match.ts <out.jsonl> <players> <first deal> <deals> <mine> <theirs>
  * mine, theirs: a bot's name, or JSON as for createSearchBot: {"turns": {"simulations": 600}, "reuse": false}. Instead of
- * settings, "turns" and "tags" can also be the name of the bot that decides them. "old" is the trial's OpenSpiel search.
+ * settings, "turns" and "tags" can also be the name of the bot that decides them. "workers": 4 chooses tags
+ * as four workers would. "old" is the trial's OpenSpiel search.
  */
 import { appendFileSync, readFileSync } from 'node:fs';
 import { createBot, type Bot } from '../src/bots/index.ts';
 import { playDeal, summarise, type DealResult } from '../src/bots/match.ts';
 import { MODULES } from '../src/deck/modules.ts';
 import { createEngine, defaultConfig, Phase } from '../src/engine/index.ts';
-import { createSearchBot } from '../src/search/index.ts';
+import { createSearchBot, createSearcher, mergePolicies, SETTINGS, type Searcher } from '../src/search/index.ts';
 
 const [, , out, playersArg, first, deals, mine, theirs] = process.argv;
 const players = Number(playersArg) as 2 | 3 | 4;
 
 const OLD = { turns: { simulations: 600 }, tags: { simulations: 2400 }, decide: false, reuse: false };
+
+/** Tags as `workers` threads would choose them together, each with its part of the simulations. */
+function splitTags(workers: number): Bot {
+  let searchers: Searcher[] | undefined;
+  return {
+    name: 'split',
+    choose(engine, state, random) {
+      searchers ??= Array.from({ length: workers }, () => createSearcher(engine));
+      const simulations = Math.ceil(SETTINGS.tags.simulations / workers);
+      return mergePolicies(searchers.map((s) => s.think(state, { simulations, seed: random(1 << 30), decide: false })))[0]!.action;
+    },
+  };
+}
 
 function botFrom(text: string): Bot {
   if (text === 'old') return createSearchBot(OLD);
@@ -27,6 +41,7 @@ function botFrom(text: string): Bot {
     named[phase] = createBot(options[kind]);
     delete options[kind];
   }
+  if (options.workers) named[Phase.Tags] = splitTags(options.workers);
   const search = createSearchBot(options);
   return { name: text, choose: (engine, state, random) => (named[engine.phase(state)] ?? search).choose(engine, state, random) };
 }
