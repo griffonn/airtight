@@ -15,8 +15,10 @@ export const MIN_X = 2; // each minimum is followed by its maximum
 export const MIN_Y = 4;
 /** Occupied cells, one row mask per y. */
 export const OCCUPIED = 6;
+/** Cells where nothing can be put: the occupied ones and those behind an exhaust. Same layout. */
+export const CLOSED = OCCUPIED + 32;
 /** [side * 32 + y]: empty cells where a new hatch facing `side` would meet a hatch already there. */
-export const WANTED = OCCUPIED + 32;
+export const WANTED = CLOSED + 32;
 /** [side]: the rows y with a wanted cell. */
 export const WANTED_ROWS = WANTED + 4 * 32;
 const PIECE_AT = WANTED_ROWS + 4; // one byte per cell
@@ -118,8 +120,12 @@ export function placePiece(
     const cx = (x + table.cellX[i]!) & 31;
     const cy = (oy + table.cellY[i]!) & 31;
     s[base + OCCUPIED + cy]! |= 1 << cx;
+    s[base + CLOSED + cy]! |= 1 << cx;
     const cell = (cy << 5) | cx;
     s[base + PIECE_AT + (cell >> 2)]! |= piece << ((cell & 3) << 3);
+  }
+  for (let i = record * MAX_CELLS, end = i + table.exhaustCount[record]!; i < end; i++) {
+    s[base + CLOSED + ((oy + table.exhaustY[i]!) & 31)]! |= 1 << ((x + table.exhaustX[i]!) & 31);
   }
   for (let i = record * MAX_HATCHES, end = i + hatches; i < end; i++) {
     const side = table.hatchSide[i]!;

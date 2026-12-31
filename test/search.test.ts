@@ -6,8 +6,9 @@ import { weightsFor } from '../src/bots/weights.ts';
 import { MODULES } from '../src/deck/modules.ts';
 import {
   actionKind, ActionKind, actionSlot, createEngine, createRandom, dealFromSeed, defaultConfig, END_TURN, Phase,
-  type Engine, type State,
+  type Engine, type ModuleDef, type State,
 } from '../src/engine/index.ts';
+import { DX, DY, exhaustCells } from '../src/engine/geometry/orientations.ts';
 import { ACTED, ACTIONS_LEFT, COINS, FREE_TUBES, PLAYER_SIZE, playerAt, SEAT, SHELF, SLOTS, STATION, TAGS } from '../src/engine/layout.ts';
 import { pieceCount } from '../src/engine/geometry/station.ts';
 import { Part, PARTS, scorePiece, scoreStation } from '../src/engine/scoring.ts';
@@ -21,7 +22,18 @@ import { createGuide } from '../trials/openspiel-wasm/guide.ts';
 const OPENSPIEL_VISITS = [[191, 640, 168], [224, 560, 215], [133, 674, 192]];
 const OPENSPIEL_VISITS_LONG = [[18409, 59359, 22231], [13788, 64074, 22137], [13748, 55810, 30441]];
 
-const engineFor = (players: number) => createEngine(defaultConfig(players as 2 | 3 | 4, MODULES));
+/** The deck with an exhaust on every room that can have one. */
+const EXHAUSTS = MODULES.map((m) => {
+  for (const exhaust of [0, 1, 2, 3] as const) {
+    const behind = new Set(exhaustCells(m.cells, exhaust).map(String));
+    const free = m.hatches.every(([x, y, side]) => side !== exhaust && !behind.has(`${x + DX[side]!},${y + DY[side]!}`));
+    if (free) return { ...m, exhaust };
+  }
+  return m;
+});
+
+const engineFor = (players: number, modules: readonly ModuleDef[] = MODULES) =>
+  createEngine(defaultConfig(players as 2 | 3 | 4, modules));
 
 /** Every `step`-th position of a greedy game. */
 function positions(engine: Engine, seed: number, step: number): State[] {
@@ -100,8 +112,8 @@ describe('the compact game', () => {
   });
 
   it('values placements exactly as the estimate does once they are made', () => {
-    for (const players of [2, 4]) {
-      const engine = engineFor(players);
+    for (const [players, modules] of [[2, MODULES], [4, MODULES], [2, EXHAUSTS], [3, EXHAUSTS]] as const) {
+      const engine = engineFor(players, modules);
       const { rules } = contextOf(engine);
       const estimate = createEstimate(rules, weightsFor(players));
       const legal = new Int32Array(engine.maxActions);
@@ -152,7 +164,7 @@ describe('the compact game', () => {
       }
       expect(tried).toBeGreaterThan(1000);
     }
-  }, 60_000);
+  }, 120_000);
 });
 
 describe('the search bot', () => {

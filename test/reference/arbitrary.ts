@@ -4,7 +4,7 @@ import { defaultConfig } from '../../src/engine/config.ts';
 import {
   ActionKind, Phase, type Action, type Config, type Contract, type Deal, type ModuleDef, type ModuleType, type Side,
 } from '../../src/engine/types.ts';
-import { STEP } from './geometry.ts';
+import { STEP, behind } from './geometry.ts';
 import { END_TURN, SCAVENGE, type Reference } from './index.ts';
 
 export type Random = (n: number) => number;
@@ -98,7 +98,13 @@ function randomModule(random: Random, type: ModuleType, style: SetStyle): Module
     }
   }
   const names = random(2) === 0 ? null : { type: random(5) as ModuleType, sign: (random(3) === 0 ? -1 : 1) as 1 | -1 };
-  return { name: `r${type}`, type, points: random(10), names, cells, hatches };
+  const exhausts = ([0, 1, 2, 3] as const).filter((exhaust) => {
+    const closed = behind({ cells, hatches, exhaust });
+    return hatches.every(([x, y, side]) => side !== exhaust
+      && !closed.some((c) => c[0] === x + STEP[side]![0] && c[1] === y + STEP[side]![1]));
+  });
+  const exhaust = random(type === 3 ? 4 : 12) > (type === 3 ? 2 : 0) || exhausts.length === 0 ? undefined : exhausts[random(exhausts.length)]!;
+  return { name: `r${type}`, type, points: random(10), names, cells, hatches, ...(exhaust !== undefined && { exhaust }) };
 }
 
 export interface Scenario {

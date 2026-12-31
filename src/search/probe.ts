@@ -7,9 +7,9 @@
  */
 import { Fact, FACTS, Open, type Estimate } from '../bots/estimate.ts';
 import { lowestBit, popCount, rotateLeft } from '../engine/geometry/bits.ts';
-import { DX, DY, HALO_ROWS, MAX_HATCHES, MAX_SIZE } from '../engine/geometry/orientations.ts';
+import { DX, DY, HALO_ROWS, MAX_CELLS, MAX_HATCHES, MAX_SIZE } from '../engine/geometry/orientations.ts';
 import {
-  blockedHatches, MAX_PIECES, OCCUPIED, pieceAt, pieceCount, pieceOrientation, pieceShape, pieceX, pieceY,
+  blockedHatches, CLOSED, MAX_PIECES, OCCUPIED, pieceAt, pieceCount, pieceOrientation, pieceShape, pieceX, pieceY,
   touchingPieces, unmetHatches, WANTED,
 } from '../engine/geometry/station.ts';
 import { actionOrientation, actionX, actionY, Contract, ModuleType, type Action, type State } from '../engine/index.ts';
@@ -50,7 +50,7 @@ export function createProbe(rules: Rules, estimate: Estimate, player: number, si
   const shapes = new Int32Array(MAX_PIECES);
   const types = new Int32Array(MAX_PIECES); // -1 for the hub and tubes
   const unmets = new Int32Array(MAX_PIECES);
-  const empties = new Int32Array(MAX_PIECES); // of the unmet hatches, those with an empty cell in front
+  const empties = new Int32Array(MAX_PIECES); // of the unmet hatches, those facing a cell that can be built on
   const arounds = new Int32Array(MAX_PIECES);
   const hugs = new Int32Array(MAX_PIECES); // modules touching it
   const seals = new Float64Array(MAX_PIECES); // the estimate's sealWorth
@@ -124,6 +124,17 @@ export function createProbe(rules: Rules, estimate: Estimate, player: number, si
     return cells;
   }
 
+  /** Whether the space behind the piece's exhaust takes away a cell that an open hatch faces. */
+  function closesOff(record: number, x: number, y: number): boolean {
+    for (let i = record * MAX_CELLS, end = i + table.exhaustCount[record]!; i < end; i++) {
+      const row = (y + table.exhaustY[i]!) & 31;
+      let wanted = 0;
+      for (let side = 0; side < 4; side++) wanted |= s[station + WANTED + side * 32 + row]!;
+      if (((wanted & ~s[station + CLOSED + row]!) >>> ((x + table.exhaustX[i]!) & 31)) & 1) return true;
+    }
+    return false;
+  }
+
   function worth(shape: number, action: Action, demand: number): number {
     const record = shape * 8 + actionOrientation(action);
     const x = actionX(action);
@@ -131,6 +142,7 @@ export function createProbe(rules: Rules, estimate: Estimate, player: number, si
     const module = moduleOfShape(shape);
     const type = module < 0 ? -1 : rules.moduleType[module]!;
     const height = table.height[record]!;
+    if (closesOff(record, x, y)) return tryIt(shape, action, demand);
     let score = points;
     let hatches = open;
 
@@ -142,8 +154,10 @@ export function createProbe(rules: Rules, estimate: Estimate, player: number, si
       const cy = (y + table.hatchY[i]!) & 31;
       if ((s[station + WANTED + side * 32 + cy]! >>> cx) & 1) continue;
       unmet++;
-      if ((s[station + OCCUPIED + ((cy + DY[side]!) & 31)]! >>> ((cx + DX[side]!) & 31)) & 1) score--;
-      else empty++;
+      const fx = (cx + DX[side]!) & 31;
+      const fy = (cy + DY[side]!) & 31;
+      if ((s[station + OCCUPIED + fy]! >>> fx) & 1) score--;
+      else if (((s[station + CLOSED + fy]! >>> fx) & 1) === 0) empty++;
     }
     hatches += empty;
 

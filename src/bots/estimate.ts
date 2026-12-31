@@ -6,7 +6,7 @@
 import { popCount, lowestBit } from '../engine/geometry/bits.ts';
 import { DX, DY, MAX_HATCHES } from '../engine/geometry/orientations.ts';
 import {
-  blockedHatches, OCCUPIED, pieceCount, pieceOrientation, pieceShape, pieceX, pieceY, touchingPieces, unmetHatches,
+  blockedHatches, CLOSED, pieceCount, pieceOrientation, pieceShape, pieceX, pieceY, touchingPieces, unmetHatches,
 } from '../engine/geometry/station.ts';
 import {
   ACTED, ACTIONS_LEFT, AIRTIGHT_MODULES, COINS, COMPLETED, CONTRACT, CONTRACT_POINTS, CONTRACT_TAKEN, CONTRACTS_IN_PLAY, DECK_POSITION,
@@ -48,7 +48,7 @@ export interface EstimateParts {
   readonly stages: number;
   /** Changes only when another piece touches this one. `player` is the offset of the player's block. */
   openPiece(state: State, player: number, piece: number, out: OpenPiece): void;
-  /** The same from its numbers: hatches not met, those of them with an empty cell in front, and `countAround`. */
+  /** The same from its numbers: hatches not met, those of them facing a cell that can be built on, and `countAround`. */
   openShape(shape: number, unmet: number, empty: number, around: number, out: OpenPiece): void;
   /** What sealing a module pays, given its chance, points and coins. */
   sealWorth(chance: number, points: number, coins: number, stage: number): number;
@@ -117,7 +117,7 @@ export function createEstimate(rules: Rules, w: Weights): Estimate {
     out[Open.Hatches] = empty;
     out[Open.Chance] = 0;
     const module = moduleOfShape(shape);
-    // A module with a blocked hatch can never be sealed.
+    // A module with a hatch that is blocked or faces the space behind an exhaust can never be sealed.
     if (unmet === 0 || module < 0 || empty !== unmet) return;
     out[Open.Chance] = chances[empty]!;
     sealBonus(shape, module, around, out);
@@ -137,7 +137,7 @@ export function createEstimate(rules: Rules, w: Weights): Estimate {
       const side = table.hatchSide[i]!;
       const fx = (x + table.hatchX[i]! + DX[side]!) & 31;
       const fy = (y + table.hatchY[i]! + DY[side]!) & 31;
-      if (((s[station + OCCUPIED + fy]! >>> fx) & 1) === 0) empty++;
+      if (((s[station + CLOSED + fy]! >>> fx) & 1) === 0) empty++;
     }
     const module = moduleOfShape(shape);
     const around = module < 0 ? 0 : countAround(rules, s, station, piece, rules.moduleType[module]!);

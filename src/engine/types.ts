@@ -20,6 +20,8 @@ export type Contract = 0 | 1 | 2 | 3 | 4;
 export interface Shape {
   readonly cells: readonly (readonly [x: number, y: number])[];
   readonly hatches: readonly (readonly [x: number, y: number, side: Side])[];
+  /** The side an engine fires from: the cells directly behind it on that side stay empty for good. */
+  readonly exhaust?: Side;
 }
 
 export interface ModuleDef extends Shape {

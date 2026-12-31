@@ -1,5 +1,5 @@
 /** Rejects configurations the engine or the rules cannot handle. */
-import { DX, DY, MAX_CELLS, MAX_HATCHES, MAX_SIZE } from './geometry/orientations.ts';
+import { DX, DY, exhaustCells, MAX_CELLS, MAX_HATCHES, MAX_SIZE } from './geometry/orientations.ts';
 import type { Config, ModuleDef, PricingRule } from './types.ts';
 
 const TYPE_NAMES = ['quarters', 'garden', 'tank', 'engine', 'reactor'];
@@ -33,6 +33,12 @@ function moduleProblem(m: ModuleDef): string | null {
     if (![0, 1, 2, 3].includes(side)) return 'has a hatch with an unknown side';
     if (!cells.has(key(x, y))) return 'has a hatch off its cells';
     if (cells.has(key(x + DX[side]!, y + DY[side]!))) return 'has a hatch on an inner edge';
+  }
+  if (m.exhaust !== undefined) {
+    if (![0, 1, 2, 3].includes(m.exhaust)) return 'has an exhaust on an unknown side';
+    if (m.hatches.some((h) => h[2] === m.exhaust)) return 'has a hatch on its exhaust side';
+    const behind = new Set(exhaustCells(m.cells, m.exhaust).map(String));
+    if (m.hatches.some(([x, y, side]) => behind.has(key(x + DX[side]!, y + DY[side]!)))) return 'has a hatch facing the space behind its exhaust';
   }
   if (!TYPE_NAMES[m.type]) return 'has an unknown type';
   if (!Number.isInteger(m.points)) return 'has points that are not whole';

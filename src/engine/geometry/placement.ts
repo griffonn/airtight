@@ -1,10 +1,11 @@
 /**
- * Where can a piece go? A position is legal if no cell overlaps, at least one hatch meets, and the station stays within
+ * Where can a piece go? A position is legal if no cell overlaps or lies behind an exhaust, nothing lies
+ * behind the piece's own exhaust, at least one hatch meets, and the station stays within
  * the maximum span. One row mask answers all 32 x positions for a given y at once.
  */
 import { rotateLeft, rotateRight } from './bits.ts';
 import { MAX_CELLS, MAX_HATCHES, type Orientations } from './orientations.ts';
-import { MAX_SPAN, OCCUPIED, WANTED, WANTED_ROWS } from './station.ts';
+import { CLOSED, MAX_SPAN, OCCUPIED, WANTED, WANTED_ROWS } from './station.ts';
 
 // The unwrapped range an oriented piece's left edge (or top edge) can take: next to the station and within the span.
 // It never holds more than 32 values, so a torus coordinate names at most one position in it.
@@ -48,7 +49,10 @@ export function legalColumns(
   if (met === 0) return 0;
   let overlap = 0;
   for (let i = record * MAX_CELLS, end = i + table.cellCount[record]!; i < end; i++) {
-    overlap |= rotateRight(s[base + OCCUPIED + ((y + table.cellY[i]!) & 31)]!, table.cellX[i]!);
+    overlap |= rotateRight(s[base + CLOSED + ((y + table.cellY[i]!) & 31)]!, table.cellX[i]!);
+  }
+  for (let i = record * MAX_CELLS, end = i + table.exhaustCount[record]!; i < end; i++) {
+    overlap |= rotateRight(s[base + OCCUPIED + ((y + table.exhaustY[i]!) & 31)]!, table.exhaustX[i]!);
   }
   return met & ~overlap;
 }

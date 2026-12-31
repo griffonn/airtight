@@ -7,7 +7,7 @@ import {
   type Action, type Config, type CreateReferenceGame, type Deal, type GameView, type ReferenceGame, type ScoreBreakdown,
   type Shape,
 } from '../../src/engine/types.ts';
-import { HUB, STEP, TUBES, TUBE_SHAPES, opposite, orientations } from './geometry.ts';
+import { HUB, STEP, TUBES, TUBE_SHAPES, behind, opposite, orientations } from './geometry.ts';
 import {
   airtightModules, birds, blockedHatches, bounds, cellKey, connections, emptyNeighbours, groupHug, hasLoop, occupancy,
   oneOfEach, pieceAt, place, touching, type Piece,
@@ -137,6 +137,7 @@ export class Reference implements ReferenceGame {
     if (pieces.length >= MAX_PIECES) return [];
     const map = occupancy(pieces);
     const { minX, maxX, minY, maxY } = bounds(pieces);
+    const closed = new Set(pieces.flatMap((p) => p.behind.map((c) => cellKey(c[0], c[1]))));
     // For every open hatch of the station: the cell it faces and the side a new hatch there needs.
     const wanted = new Set<string>();
     for (const p of pieces) {
@@ -153,6 +154,10 @@ export class Reference implements ReferenceGame {
         for (let y = minY - o.h; y <= maxY + 1; y++) {
           if (!o.shape.hatches.some((h) => wanted.has(`${h[0] + x},${h[1] + y},${h[2]}`))) continue;
           if (o.shape.cells.some((c) => map.has(cellKey(c[0] + x, c[1] + y)))) continue;
+          if (o.shape.cells.some((c) => closed.has(cellKey(c[0] + x, c[1] + y))) || behind(o.shape).some((c) => map.has(cellKey(c[0] + x, c[1] + y)))) {
+            this.events.push('exhaust in the way');
+            continue;
+          }
           const wide = Math.max(maxX, x + o.w - 1) - Math.min(minX, x) + 1;
           const tall = Math.max(maxY, y + o.h - 1) - Math.min(minY, y) + 1;
           if (wide > MAX_SPAN || tall > MAX_SPAN) {

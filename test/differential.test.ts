@@ -52,6 +52,7 @@ const RARE: readonly string[] = [
   'cut off at the action cap',
   'partial last shelf',
   'span limit binding',
+  'exhaust in the way',
   'station wraps the torus',
   '64 pieces reached',
 ];

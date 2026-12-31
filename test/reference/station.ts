@@ -1,6 +1,6 @@
 /** Everything that follows from a list of pieces. Recomputed from that list every time. */
 import { ModuleType, type ModuleDef, type Shape } from '../../src/engine/types.ts';
-import { STEP, opposite, type Cell, type Hatch } from './geometry.ts';
+import { STEP, behind, opposite, type Cell, type Hatch } from './geometry.ts';
 
 /** A piece in unbounded grid coordinates (the hub's top-left corner is at 15,15). */
 export interface Piece {
@@ -11,6 +11,8 @@ export interface Piece {
   readonly y: number;
   readonly cells: readonly Cell[];
   readonly hatches: readonly Hatch[];
+  /** Cells that must stay empty. */
+  readonly behind: readonly Cell[];
 }
 
 export function place(kind: Piece['kind'], def: number, orientation: number, shape: Shape, x: number, y: number): Piece {
@@ -22,6 +24,7 @@ export function place(kind: Piece['kind'], def: number, orientation: number, sha
     y,
     cells: shape.cells.map(([cx, cy]) => [cx + x, cy + y] as const),
     hatches: shape.hatches.map(([cx, cy, side]) => [cx + x, cy + y, side] as const),
+    behind: behind(shape).map(([cx, cy]) => [cx + x, cy + y] as const),
   };
 }
 

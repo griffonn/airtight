@@ -24,6 +24,10 @@ export interface Orientations {
   readonly hatchY: Int32Array;
   readonly hatchSide: Int32Array;
   readonly rows: Int32Array; // [record * MAX_SIZE + y]
+  /** The empty cells behind the exhaust, 0 to MAX_CELLS of them; on the torus, as they can lie at -1. */
+  readonly exhaustCount: Int32Array;
+  readonly exhaustX: Int32Array; // [record * MAX_CELLS + i]
+  readonly exhaustY: Int32Array;
   /** Cells with a hatch on a side: [(record * 4 + side) * MAX_SIZE + y]. */
   readonly hatchRows: Int32Array;
   /** Cells sharing an edge with the shape. Row 0 is y = -1 and bit 0 is x = -1: [record * HALO_ROWS + y + 1]. */
@@ -33,12 +37,29 @@ export interface Orientations {
 type Cell = [x: number, y: number];
 type Hatch = [x: number, y: number, side: number];
 
-function orient(shape: Shape, t: number): { cells: Cell[]; hatches: Hatch[]; width: number; height: number } {
+interface Oriented {
+  cells: Cell[];
+  hatches: Hatch[];
+  exhaust: number; // a side, or -1
+  width: number;
+  height: number;
+}
+
+/** The cells next to a shape on its exhaust side. */
+export function exhaustCells(cells: readonly (readonly [x: number, y: number])[], exhaust: number): Cell[] {
+  if (exhaust < 0) return [];
+  const own = new Set(cells.map(String));
+  return cells.map(([x, y]): Cell => [x + DX[exhaust]!, y + DY[exhaust]!]).filter((cell) => !own.has(String(cell)));
+}
+
+function orient(shape: Shape, t: number): Oriented {
   let width = 1 + Math.max(...shape.cells.map((c) => c[0]));
   let height = 1 + Math.max(...shape.cells.map((c) => c[1]));
   let cells: Cell[] = shape.cells.map(([x, y]) => [x, y]);
   let hatches: Hatch[] = shape.hatches.map(([x, y, s]) => [x, y, s]);
+  let exhaust: number = shape.exhaust ?? -1;
   if (t >= 4) {
+    if (exhaust >= 0 && exhaust & 1) exhaust = opposite(exhaust);
     cells = cells.map(([x, y]) => [width - 1 - x, y]);
     hatches = hatches.map(([x, y, s]) => [width - 1 - x, y, s & 1 ? opposite(s) : s]);
   }
@@ -46,10 +67,11 @@ function orient(shape: Shape, t: number): { cells: Cell[]; hatches: Hatch[]; wid
     const h = height;
     cells = cells.map(([x, y]) => [h - 1 - y, x]);
     hatches = hatches.map(([x, y, s]) => [h - 1 - y, x, (s + 1) & 3]);
+    if (exhaust >= 0) exhaust = (exhaust + 1) & 3;
     height = width;
     width = h;
   }
-  return { cells, hatches, width, height };
+  return { cells, hatches, exhaust, width, height };
 }
 
 export function buildOrientations(shapes: readonly Shape[]): Orientations {
@@ -66,6 +88,9 @@ export function buildOrientations(shapes: readonly Shape[]): Orientations {
     hatchY: new Int32Array(n * MAX_HATCHES),
     hatchSide: new Int32Array(n * MAX_HATCHES),
     rows: new Int32Array(n * MAX_SIZE),
+    exhaustCount: new Int32Array(n),
+    exhaustX: new Int32Array(n * MAX_CELLS),
+    exhaustY: new Int32Array(n * MAX_CELLS),
     hatchRows: new Int32Array(n * 4 * MAX_SIZE),
     halo: new Int32Array(n * HALO_ROWS),
   };
@@ -73,8 +98,8 @@ export function buildOrientations(shapes: readonly Shape[]): Orientations {
     const looks = new Set<string>();
     for (let t = 0; t < 8; t++) {
       const record = id * 8 + t;
-      const { cells, hatches, width, height } = orient(shape, t);
-      const look = `${cells.map(String).sort().join(' ')}/${hatches.map(String).sort().join(' ')}`;
+      const { cells, hatches, exhaust, width, height } = orient(shape, t);
+      const look = `${cells.map(String).sort().join(' ')}/${hatches.map(String).sort().join(' ')}/${exhaust}`;
       table.distinct[record] = looks.has(look) ? 0 : 1;
       looks.add(look);
       table.width[record] = width;
@@ -87,6 +112,12 @@ export function buildOrientations(shapes: readonly Shape[]): Orientations {
         for (let s = 0; s < 4; s++) table.halo[record * HALO_ROWS + y + 1 + DY[s]!]! |= 1 << (x + 1 + DX[s]!);
       });
       for (let y = 0; y < height; y++) table.halo[record * HALO_ROWS + y + 1]! &= ~(table.rows[record * MAX_SIZE + y]! << 1);
+      const behind = exhaustCells(cells, exhaust);
+      table.exhaustCount[record] = behind.length;
+      behind.forEach(([x, y], i) => {
+        table.exhaustX[record * MAX_CELLS + i] = x & 31;
+        table.exhaustY[record * MAX_CELLS + i] = y & 31;
+      });
       table.hatchCount[record] = hatches.length;
       hatches.forEach(([x, y, s], i) => {
         table.hatchX[record * MAX_HATCHES + i] = x;

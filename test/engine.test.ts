@@ -157,6 +157,8 @@ describe('config', () => {
     expect(withModule(mod(Tank, ['##'], '00E'))).toThrow(/inner edge/);
     expect(withModule(mod(Tank, ['##'], '22E'))).toThrow(/off its cells/);
     expect(withModule(mod(Tank, ['##'], '00W 00W'))).toThrow(/repeats a hatch/);
+    expect(withModule(mod(EngineType, ['##'], '00W 10E', { exhaust: Side.E }))).toThrow(/on its exhaust side/);
+    expect(withModule(mod(EngineType, ['###', '.#.'], '10N 11E', { exhaust: Side.S }))).toThrow(/behind its exhaust/);
   });
 });
 
@@ -320,6 +322,32 @@ describe('placement', () => {
     expect(domino.length).toBe(4); // hatch on the end: mirroring looks like a rotation, so one way per hub hatch
     const lopsided = t.legal().filter((a) => actionKind(a) === ActionKind.Buy && actionSlot(a) === 1);
     expect(lopsided.length).toBe(4 * 2); // hatch on a long side: the mirrored looks are new
+  });
+
+  it('keeps the space behind an engine empty', () => {
+    for (const exhaust of [undefined, Side.E]) {
+      const engine = mod(EngineType, ['##'], '00W', exhaust === undefined ? {} : { exhaust });
+      const t = game([engine], { config: { startCoins: 1000 } });
+      t.tag();
+      // East of the hub, so that (19,16) is behind it; then crossings round the top to (19,15), whose south hatch faces it.
+      const steps = [buyAction(0, 0, 17, 16), ...[[16, 14], [17, 14], [18, 14], [19, 14], [19, 15]].map(([x, y]) => tubeAction(TubeShape.Crossing, 0, x!, y!))];
+      const turn = (action: Action) => {
+        while (t.view.phase === Phase.Tags || t.view.seat !== 0) {
+          if (t.view.phase === Phase.Tags) t.tag();
+          else t.scavengeAndEnd();
+        }
+        t.do(action);
+        if (actionKind(action) === ActionKind.Tube) t.do(SCAVENGE);
+        t.do(END_TURN);
+      };
+      steps.forEach(turn);
+      while (t.view.phase === Phase.Tags || t.view.seat !== 0) {
+        if (t.view.phase === Phase.Tags) t.tag();
+        else t.scavengeAndEnd();
+      }
+      expect(t.engine.isLegal(t.state, tubeAction(TubeShape.Crossing, 0, 19, 16))).toBe(exhaust === undefined);
+      expect(t.engine.isLegal(t.state, tubeAction(TubeShape.Crossing, 0, 20, 15))).toBe(true);
+    }
   });
 
   it('keeps the station within 31 cells, across the torus seam', () => {

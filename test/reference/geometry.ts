@@ -23,10 +23,18 @@ export const opposite = (side: Side): Side => ((side + 2) % 4) as Side;
 const width = (s: Shape): number => Math.max(...s.cells.map((c) => c[0])) + 1;
 const height = (s: Shape): number => Math.max(...s.cells.map((c) => c[1])) + 1;
 
+/** The cells behind the exhaust, which must stay empty. */
+export const behind = (s: Shape): Cell[] => {
+  if (s.exhaust === undefined) return [];
+  const [dx, dy] = STEP[s.exhaust]!;
+  return s.cells.map(([x, y]) => [x + dx, y + dy] as const).filter(([x, y]) => !s.cells.some((c) => c[0] === x && c[1] === y));
+};
+
 function mirror(s: Shape): Shape {
   const w = width(s);
   const flip = (side: Side): Side => (side === Side.E ? Side.W : side === Side.W ? Side.E : side);
   return {
+    ...(s.exhaust !== undefined && { exhaust: flip(s.exhaust) }),
     cells: s.cells.map(([x, y]) => [w - 1 - x, y] as const),
     hatches: s.hatches.map(([x, y, side]) => [w - 1 - x, y, flip(side)] as const),
   };
@@ -35,6 +43,7 @@ function mirror(s: Shape): Shape {
 function rotate(s: Shape): Shape {
   const h = height(s);
   return {
+    ...(s.exhaust !== undefined && { exhaust: ((s.exhaust + 1) % 4) as Side }),
     cells: s.cells.map(([x, y]) => [h - 1 - y, x] as const),
     hatches: s.hatches.map(([x, y, side]) => [h - 1 - y, x, ((side + 1) % 4) as Side] as const),
   };
@@ -54,7 +63,7 @@ export interface Oriented {
 }
 
 const fingerprint = (s: Shape): string =>
-  `${s.cells.map((c) => c.join(',')).sort().join(';')}|${s.hatches.map((h) => h.join(',')).sort().join(';')}`;
+  `${s.cells.map((c) => c.join(',')).sort().join(';')}|${s.hatches.map((h) => h.join(',')).sort().join(';')}|${s.exhaust}`;
 
 const cache = new WeakMap<Shape, readonly Oriented[]>();
 
