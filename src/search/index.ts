@@ -1,4 +1,4 @@
-/** The strong player: a tree search guided by the bots' estimate. How it works: docs/search.md. */
+/** The strong player: a tree search guided by the bots' estimate. How it works: trials/openspiel-wasm/README.md. */
 import { contextOf, type Bot } from '../bots/bot.ts';
 import { createEstimate } from '../bots/estimate.ts';
 import { weightsFor } from '../bots/weights.ts';
@@ -9,7 +9,7 @@ import { createTree, type Policy, type SearchOptions } from './tree.ts';
 
 export { createAirtight, type Guide } from './game.ts';
 export { mergePolicies } from './merge.ts';
-export { createTree, type Policy, type SearchGame, type SearchOptions, type Tree } from './tree.ts';
+export { createTree, type Policy, type SearchGame, type SearchOptions } from './tree.ts';
 
 export const GUIDE: Guide = { keep: 2, tubes: 3, rounds: 1, finish: true, scale: 15 };
 export const C = 0.2;
@@ -34,7 +34,7 @@ export interface Thought extends Pick<SearchOptions, 'simulations' | 'seed' | 'm
 }
 
 export interface Searcher {
-  /** The moves of the seat to act, most visited first. Reads neither the deck nor the tags others have chosen. */
+  /** The moves of the seat to act, the best first. Reads neither the deck nor the tags others have chosen. */
   think(state: State, thought: Thought): Policy;
 }
 

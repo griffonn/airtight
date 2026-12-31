@@ -54,11 +54,8 @@ export interface EstimateParts {
   sealWorth(chance: number, points: number, coins: number, stage: number): number;
   /** All open hatches of a station; `sealable` is the sum of sealWorth in the order of the pieces. */
   hatchWorth(open: number, sealable: number, stage: number): number;
-  /**
-   * How far a contract has come. With `low` and `high`, only through the pieces in that set: the newest one and those it
-   * touches are enough if the progress before it is known, because progress never falls.
-   */
-  progress(state: State, player: number, contract: number, low?: number, high?: number): number;
+  /** How far a contract has come, 0 to 1. */
+  progress(state: State, player: number, contract: number): number;
   progressOf(contract: number, facts: ContractFacts): number;
   contractWorth(state: State, index: number, progress: number): number;
   /** One demanded type, given how many modules of it I have and the best rival has. */
@@ -171,7 +168,7 @@ export function createEstimate(rules: Rules, w: Weights): Estimate {
 
   const facts: ContractFacts = new Int32Array(FACTS);
 
-  function gather(s: State, player: number, contract: number, lowOnly: number, highOnly: number): void {
+  function gather(s: State, player: number, contract: number): void {
     const station = player + STATION;
     facts.fill(0);
     facts[Fact.Airtight] = s[player + AIRTIGHT_MODULES]!;
@@ -187,13 +184,13 @@ export function createEstimate(rules: Rules, w: Weights): Estimate {
       if (count > 0) facts[Fact.Types]!++;
       facts[Fact.Modules]! += count;
       if (contract !== Contract.Birds || facts[Fact.Pair] || count < 2) continue;
-      for (let set = a & lowOnly; set !== 0; set &= set - 1) {
+      for (let set = a; set !== 0; set &= set - 1) {
         if (touchingPieces(s, station, lowestBit(set), 0) & a) facts[Fact.Pair] = 1;
       }
     }
     if (contract !== Contract.GroupHug) return;
     for (let word = 0; word < 2; word++) {
-      for (let set = word === 0 ? low & lowOnly : high & highOnly; set !== 0; set &= set - 1) {
+      for (let set = word === 0 ? low : high; set !== 0; set &= set - 1) {
         const piece = 32 * word + lowestBit(set);
         facts[Fact.Hug] = Math.max(facts[Fact.Hug]!, popCount(touchingPieces(s, station, piece, 0) & low)
           + popCount(touchingPieces(s, station, piece, 1) & high));
@@ -212,8 +209,8 @@ export function createEstimate(rules: Rules, w: Weights): Estimate {
     }
   }
 
-  function progress(s: State, player: number, contract: number, lowOnly = -1, highOnly = -1): number {
-    gather(s, player, contract, lowOnly, highOnly);
+  function progress(s: State, player: number, contract: number): number {
+    gather(s, player, contract);
     return progressOf(contract, facts);
   }
 

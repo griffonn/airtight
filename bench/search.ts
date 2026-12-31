@@ -1,7 +1,7 @@
 /**
  * Time per decision on fixed positions of greedy games, and a fingerprint of every decision's visit shares, so that two
  * versions can be compared for speed and for being the same search.
- * bench.ts [repeats] [simulations as a share of the default] [full] [fingerprints: file to write]
+ * search.ts [repeats] [simulations as a share of the default] [full | default] [fingerprints: file to write]
  */
 import { writeFileSync } from 'node:fs';
 import { createBot } from '../src/bots/index.ts';

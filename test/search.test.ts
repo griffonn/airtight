@@ -10,7 +10,7 @@ import {
 } from '../src/engine/index.ts';
 import { ACTED, ACTIONS_LEFT, COINS, FREE_TUBES, PLAYER_SIZE, playerAt, SEAT, SHELF, SLOTS, TAGS } from '../src/engine/layout.ts';
 import { MODULE_SHAPES, TUBE_SHAPES } from '../src/engine/pieces.ts';
-import { C, createSearchBot, createSearcher, createTree, reward } from '../src/search/index.ts';
+import { C, createSearchBot, createSearcher, createTree, mergePolicies, reward } from '../src/search/index.ts';
 import { createProbe } from '../src/search/probe.ts';
 import { airtight, forTree, matrixGame } from '../trials/openspiel-wasm/games.ts';
 import { createGuide } from '../trials/openspiel-wasm/guide.ts';
@@ -47,6 +47,14 @@ describe('the tree', () => {
   it('counts visits as OpenSpiel does', () => {
     OPENSPIEL_VISITS.forEach((visits, i) => expect(play(1000, i + 1)).toEqual(visits));
     OPENSPIEL_VISITS_LONG.forEach((visits, i) => expect(play(100_000, i + 1)).toEqual(visits));
+  });
+
+  it('finds the best of a few actions by halving, within the budget', () => {
+    // The last row is best whatever the answer.
+    const game = matrixGame([[0, 0, 0], [0.2, 0.2, 0.2], [0.5, 0.5, 0.5]]);
+    const policy = createTree(forTree(game, game.start(), 3)).search({ simulations: 60, c: 1, seed: 1, root: 'halving' });
+    expect(policy[0]!.action).toBe(2);
+    expect(policy.reduce((sum, p) => sum + p.visits, 0)).toBeLessThanOrEqual(60);
   });
 
   it('comes near the mixed equilibrium of a matrix game', () => {
@@ -214,4 +222,11 @@ describe('the search bot', () => {
     }
     expect(three.phase(state)).toBe(Phase.Over);
   }, 60_000);
+});
+
+it('adds up the visits of several searches', () => {
+  const some = (visits: number[]) => visits.map((n, action) => ({ action, visits: n, share: 0 }));
+  expect(mergePolicies([some([5, 3, 0]), some([1, 4, 2])])).toEqual([
+    { action: 1, visits: 7, share: 7 / 15 }, { action: 0, visits: 6, share: 6 / 15 }, { action: 2, visits: 2, share: 2 / 15 },
+  ]);
 });
