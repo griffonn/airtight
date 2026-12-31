@@ -13,26 +13,44 @@ function shuffle<T>(items: T[], random: Random): T[] {
   return items;
 }
 
+const BLOCK = TYPES.length;
+/** Scratch: the modules not used yet, those of each type together. */
+const pool: number[] = [];
+const poolStart = new Int32Array(BLOCK);
+const poolSize = new Int32Array(BLOCK);
+const types: number[] = [];
+
+function fillPool({ modules }: Config, order: ArrayLike<number>, at: number, from: number): void {
+  const used = new Uint8Array(modules.length);
+  for (let i = 0; i < from; i++) used[order[at + i]!] = 1;
+  poolSize.fill(0);
+  let n = 0;
+  for (let type = 0; type < BLOCK; type++) {
+    poolStart[type] = n;
+    for (let m = 0; m < modules.length; m++) if (modules[m]!.type === type && !used[m]) pool[n++] = m;
+    poolSize[type] = n - poolStart[type]!;
+  }
+}
+
 /**
  * Fills order[at + from .. at + size) from the modules not among the first `from`, one of each type per block of five.
  */
 function drawDeck(config: Config, order: Int32Array | number[], at: number, from: number, size: number, random: Random): void {
-  const used = new Set<number>();
-  for (let i = 0; i < from; i++) used.add(order[at + i]!);
-  const pools = TYPES.map((type) =>
-    config.modules.flatMap((m, index) => (m.type === type && !used.has(index) ? [index] : [])));
-  let types: ModuleType[] = [];
+  fillPool(config, order, at, from);
+  let left = 0;
   for (let i = from; i < size; i++) {
-    if (i === from || i % 5 === 0) {
-      const inBlock = new Set<ModuleType>();
-      for (let j = i - (i % 5); j < i; j++) inBlock.add(config.modules[order[at + j]!]!.type);
-      types = shuffle(TYPES.filter((type) => !inBlock.has(type)), random);
+    if (i === from || i % BLOCK === 0) {
+      let inBlock = 0;
+      for (let j = i - (i % BLOCK); j < i; j++) inBlock |= 1 << config.modules[order[at + j]!]!.type;
+      types.length = 0;
+      for (let type = 0; type < BLOCK; type++) if (!((inBlock >>> type) & 1)) types.push(type);
+      left = shuffle(types, random).length;
     }
-    const pool = pools[types.pop()!]!;
-    const pick = random(pool.length);
+    const type = types[--left]!;
+    const start = poolStart[type]!;
+    const pick = start + random(poolSize[type]!);
     order[at + i] = pool[pick]!;
-    pool[pick] = pool[pool.length - 1]!;
-    pool.pop();
+    pool[pick] = pool[start + --poolSize[type]!]!;
   }
 }
 

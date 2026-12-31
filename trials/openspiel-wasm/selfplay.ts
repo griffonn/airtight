@@ -1,11 +1,11 @@
 /**
  * The search plays every seat; one JSON line per game. "Position" is the distance clockwise from the first start player.
  * selfplay.ts <build> <players> <turn simulations> <tag simulations> <c> <first deal> <deals> [random-tags]
- * With "guided" for <c>, the strong search of bot.ts plays, with these numbers of simulations.
+ * With "guided" for <c>, our own search (src/search) plays, with these numbers of simulations.
  * With random-tags, position (deal % players) tags at random while everybody else searches: is tagging worth thinking about?
  */
 import { ActionKind, actionKind, actionSlot, createRandom, dealFromSeed, Phase } from '../../src/engine/index.ts';
-import { BEST_TAGS, BEST_TURNS, createSearchBot } from './bot.ts';
+import { createSearchBot } from '../../src/search/index.ts';
 import { airtight } from './games.ts';
 import { engineFor, search, value } from './setup.ts';
 
@@ -13,8 +13,8 @@ const [, , , playersArg, turnSims, tagSims, c, first, deals, randomTags] = proce
 const players = Number(playersArg) as 2 | 3 | 4;
 const engine = engineFor(players);
 const game = airtight(engine, value);
-const guided = c === 'guided' && createSearchBot(search, {
-  turns: { ...BEST_TURNS, simulations: +turnSims! }, tags: { ...BEST_TAGS, simulations: +tagSims! },
+const guided = c === 'guided' && createSearchBot({
+  turns: { simulations: +turnSims! }, tags: { simulations: +tagSims! },
 });
 const legal = new Int32Array(engine.maxActions);
 

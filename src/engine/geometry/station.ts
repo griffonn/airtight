@@ -38,7 +38,7 @@ export const unmetHatches = (s: Int32Array, base: number, piece: number) => s[ba
 export const linkedPieces = (s: Int32Array, base: number, piece: number, word: number) => s[base + LINKS + 2 * piece + word]!;
 export const touchingPieces = (s: Int32Array, base: number, piece: number, word: number) => s[base + TOUCH + 2 * piece + word]!;
 
-function pieceAt(s: Int32Array, base: number, x: number, y: number): number {
+export function pieceAt(s: Int32Array, base: number, x: number, y: number): number {
   const cell = (y << 5) | x;
   return (s[base + PIECE_AT + (cell >> 2)]! >>> ((cell & 3) << 3)) & 255;
 }

@@ -29,11 +29,11 @@ function settle(rules: Rules, s: Int32Array, slot: number): number {
   return rules.gains[buyer]! + rules.config.bountyPerRound * s[AGE + slot]!;
 }
 
-function mayBuy(rules: Rules, s: Int32Array, player: number, slot: number): boolean {
+export function mayBuy(rules: Rules, s: Int32Array, player: number, slot: number): boolean {
   return s[ACTIONS_LEFT]! > 0 && s[SHELF + slot]! >= 0 && s[player + COINS]! + settle(rules, s, slot) >= 0;
 }
 
-function mayPlaceTube(rules: Rules, s: Int32Array, player: number): boolean {
+export function mayPlaceTube(rules: Rules, s: Int32Array, player: number): boolean {
   if (s[player + FREE_TUBES]! > 0) return true;
   const { tubeCost, tubeTakesAction } = rules.config;
   return s[TUBE_BOUGHT] === 0 && s[player + COINS]! >= tubeCost && (!tubeTakesAction || s[ACTIONS_LEFT]! > 0);
@@ -112,8 +112,16 @@ export function isLegalTurn(rules: Rules, s: Int32Array, action: Action): boolea
   return ((legalColumns(s, station, table, record, y, window) >>> actionX(action)) & 1) === 1;
 }
 
+/** A piece of this shape has just become airtight. */
+export function seal(rules: Rules, s: Int32Array, player: number, shape: number): void {
+  const module = moduleOfShape(shape);
+  if (module < 0) return;
+  s[player + AIRTIGHT_MODULES]!++;
+  AIRTIGHT_BONUS[rules.moduleType[module] as ModuleType](rules, s, player, rules.orientations.hatchCount[shape * 8]!);
+}
+
 /** Places a piece of a player and resolves it: airtight bonuses, then contracts. */
-function place(rules: Rules, s: Int32Array, player: number, shape: number, action: Action): void {
+export function place(rules: Rules, s: Int32Array, player: number, shape: number, action: Action): void {
   const station = player + STATION;
   const table = rules.orientations;
   const orientation = actionOrientation(action);
@@ -125,19 +133,12 @@ function place(rules: Rules, s: Int32Array, player: number, shape: number, actio
 
   const module = moduleOfShape(shape);
   if (module >= 0) s[player + OF_TYPE + 2 * rules.moduleType[module]! + (newest >> 5)]! |= 1 << (newest & 31);
-  for (let i = 0; i < sealed; i++) {
-    const sealedShape = pieceShape(s, station, rules.sealed[i]!);
-    const sealedModule = moduleOfShape(sealedShape);
-    if (sealedModule < 0) continue;
-    s[player + AIRTIGHT_MODULES]!++;
-    const bonus = AIRTIGHT_BONUS[rules.moduleType[sealedModule] as ModuleType];
-    bonus(rules, s, player, table.hatchCount[sealedShape * 8]!);
-  }
+  for (let i = 0; i < sealed; i++) seal(rules, s, player, pieceShape(s, station, rules.sealed[i]!));
   checkContracts(rules, s, player, newest);
 }
 
-/** Applies a buy, tube or scavenge. EndTurn belongs to the round. */
-export function applyTurnAction(rules: Rules, s: Int32Array, action: Action): void {
+/** Applies a buy, tube or scavenge. EndTurn belongs to the round. The search passes a `put` that remembers results. */
+export function applyTurnAction(rules: Rules, s: Int32Array, action: Action, put = place): void {
   const player = playerAt(rules, s[SEAT]!);
   const kind = actionKind(action);
   if (kind === ActionKind.Tube) {
@@ -150,7 +151,7 @@ export function applyTurnAction(rules: Rules, s: Int32Array, action: Action): vo
         s[ACTED] = 1;
       }
     }
-    place(rules, s, player, TUBE_SHAPES + actionSlot(action), action);
+    put(rules, s, player, TUBE_SHAPES + actionSlot(action), action);
     return;
   }
   s[ACTIONS_LEFT]!--;
@@ -166,5 +167,5 @@ export function applyTurnAction(rules: Rules, s: Int32Array, action: Action): vo
   s[player + COINS]! += rules.config.bountyPerRound * s[AGE + slot]!;
   s[SHELF + slot] = -1;
   s[AGE + slot] = 0;
-  place(rules, s, player, MODULE_SHAPES + module, action);
+  put(rules, s, player, MODULE_SHAPES + module, action);
 }

@@ -1,6 +1,7 @@
 /** Games as OpenSpiel's search sees them through bridge.cc: states are handles into a pool. */
 import { createRandom, Phase, type Engine, type State } from '../../src/engine/index.ts';
 import { SHELF, SLOTS } from '../../src/engine/layout.ts';
+import type { SearchGame } from '../../src/search/index.ts';
 import type { Guide } from './guide.ts';
 
 export interface PoolGame {
@@ -212,5 +213,24 @@ export function matrixGame(payoff: readonly (readonly number[])[]): PoolGame & {
       out[at] = pool.items[s]!.length;
       out[at + 1] = 0;
     },
+  };
+}
+
+/** A pool game for our own tree in src/search, searched from the state `root`. */
+export function forTree(game: PoolGame, root: number, maxActions: number): SearchGame {
+  let now = game.clone(root);
+  return {
+    players: game.players,
+    maxActions,
+    restart(seed) {
+      game.free(now);
+      now = game.resample(root, seed);
+    },
+    player: () => game.player(now),
+    legal: (out) => game.legal(now, out, 0),
+    apply: (action) => game.apply(now, action),
+    key: (out) => game.key(now, out, 0),
+    returns: (out) => game.returns(now, out, 0),
+    evaluate: (seed, out) => game.rollout(now, seed, out, 0),
   };
 }
