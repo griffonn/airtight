@@ -58,5 +58,5 @@ for (const players of [2, 4] as const) {
     }
   }
 }
-for (const [name, ms] of Object.entries(times)) console.log(name, 'ms per decision:', ms.map((t) => t.toFixed(1)).join(' '));
+for (const [name, ms] of Object.entries(times)) console.log(name, 'ms per decision: best', Math.min(...ms).toFixed(1), ' all', ms.map((t) => t.toFixed(1)).join(' '));
 if (file) writeFileSync(file, prints.join('\n'));
