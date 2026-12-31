@@ -29,8 +29,12 @@ export interface Guide {
 export interface Airtight extends SearchGame {
   /** Sets the root. For a tag decision this must be the position before anyone tagged, and `seat` whoever decides. */
   start(state: State, seat: number): void;
+  /** Moves the root on by an action the search has considered there. Positions keep their keys. */
+  advance(action: Action): void;
 }
 
+const KEY1 = 0x21f0aaad;
+const KEY2 = 0x735a2d97;
 const mix = (h: number, v: number, k: number) => {
   h = Math.imul(h ^ v, k);
   return h ^ (h >>> 15);
@@ -54,14 +58,16 @@ export function createAirtight(
   /** What everybody has seen since the root, hashed twice. */
   let h1 = 0;
   let h2 = 0;
+  let root1 = 1;
+  let root2 = 1;
   /** While tags are being chosen: who goes first in the search, and the choices so far, unknown to the others. */
   let first = 0;
   let chosen = 0;
   const tags = new Int32Array(players);
 
   const see = (v: number) => {
-    h1 = mix(h1, v, 0x21f0aaad);
-    h2 = mix(h2, v, 0x735a2d97);
+    h1 = mix(h1, v, KEY1);
+    h2 = mix(h2, v, KEY2);
   };
   const apply = (s: State, action: Action) => applyAction(compact, s, action, boards.put);
 
@@ -138,12 +144,19 @@ export function createAirtight(
     start(state, seat) {
       if (state[PHASE] === Phase.Tags && state[SEAT] !== 0) throw new Error('Tags were already chosen');
       boards.reset(state, root);
+      root1 = root2 = 1;
       first = seat;
+    },
+    advance(action) {
+      apply(root, action);
+      root1 = mix(root1, action, KEY1);
+      root2 = mix(root2, action, KEY2);
     },
     restart(seed) {
       now.set(root);
       reshuffleUnseenDeck(compact, now, createRandom(seed));
-      h1 = h2 = 1;
+      h1 = root1;
+      h2 = root2;
       chosen = 0;
     },
     player: () => (now[PHASE] === Phase.Over ? -1 : now[PHASE] === Phase.Tags ? (first + chosen) % players : now[SEAT]!),

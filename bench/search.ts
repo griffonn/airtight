@@ -8,9 +8,10 @@ import { createBot } from '../src/bots/index.ts';
 import { createEngine, createRandom, dealFromSeed, defaultConfig, Phase, type Engine, type State } from '../src/engine/index.ts';
 import { ROUND } from '../src/engine/layout.ts';
 import { MODULES } from '../src/deck/modules.ts';
-import { BUDGET, C, createSearcher } from '../src/search/index.ts';
+import { BUDGET, createSearcher } from '../src/search/index.ts';
 
-const [, , repeats = '3', part = '1', file] = process.argv;
+const [, , repeats = '3', part = '1', how, file] = process.argv;
+const full = how === 'full';
 const ROUNDS = [0, 1, 3, 5, 7, 8];
 
 interface Position { state: State; kind: 'tags' | 'turns'; round: number; seed: number }
@@ -47,7 +48,9 @@ for (const players of [2, 4] as const) {
       const these = list.filter((p) => p.kind === kind);
       const start = performance.now();
       for (const p of these) {
-        const policy = searcher.think(p.state, { simulations: BUDGET[kind] * +part, c: C, seed: createRandom(p.seed)(1 << 30) });
+        const policy = searcher.think(p.state, {
+          simulations: BUDGET[kind] * +part, seed: createRandom(p.seed)(1 << 30), decide: !full, reuse: false,
+        });
         if (repeat < 0) prints.push(policy.map((q) => `${q.action}:${q.share}`).join(' '));
       }
       const ms = (performance.now() - start) / these.length;
