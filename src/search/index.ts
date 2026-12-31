@@ -13,17 +13,18 @@ export { createTree, type Policy, type SearchGame, type SearchOptions, type Tree
 export const GUIDE: Guide = { keep: 2, tubes: 3, rounds: 1, finish: true, scale: 15 };
 export const C = 0.2;
 
-export interface Budget {
-  /** Simulations per action of a turn, and per order of tags. */
-  turns: number;
-  tags: number;
-}
-export const BUDGET: Budget = { turns: 600, tags: 2400 };
+type Settings = Pick<SearchOptions, 'simulations' | 'ms' | 'root'>;
+
+/** Without `root` and with 600 for turns, these are the settings the trial with OpenSpiel found. */
+export const SETTINGS: { readonly turns: Settings; readonly tags: Settings } = {
+  turns: { simulations: 200, root: 'halving' },
+  tags: { simulations: 2400 },
+};
 
 /** Half for winning, half for the margin, so that there is something to aim for when far ahead or behind. */
 export const reward = (mine: number, best: number) => 0.5 * Math.sign(mine - best) + 0.5 * Math.tanh((mine - best) / 15);
 
-export interface Thought extends Pick<SearchOptions, 'simulations' | 'seed' | 'ms'> {
+export interface Thought extends Pick<SearchOptions, 'simulations' | 'seed' | 'ms' | 'root'> {
   /** Stop once the most visited move is certain. On by default; off gives the exact shares of a full search. */
   decide?: boolean;
   /** Go on with the tree of this searcher's last call if this is the same turn, one of its own best moves later. */
@@ -80,15 +81,20 @@ export function createSearcher(engine: Engine, guide = GUIDE): Searcher {
   };
 }
 
-export function createSearchBot(budget = BUDGET, options: Omit<Thought, 'simulations' | 'seed'> = {}): Bot {
+export interface BotOptions extends Partial<Pick<Thought, 'decide' | 'reuse'>> {
+  readonly turns?: Settings;
+  readonly tags?: Settings;
+}
+
+export function createSearchBot({ turns = SETTINGS.turns, tags = SETTINGS.tags, ...options }: BotOptions = {}): Bot {
   const searchers = new WeakMap<Engine, Searcher>();
   return {
     name: 'search',
     choose(engine, state, random): Action {
       let searcher = searchers.get(engine);
       if (!searcher) searchers.set(engine, (searcher = createSearcher(engine)));
-      const simulations = engine.phase(state) === Phase.Tags ? budget.tags : budget.turns;
-      return searcher.think(state, { ...options, simulations, seed: random(1 << 30) })[0]!.action;
+      const settings = engine.phase(state) === Phase.Tags ? tags : turns;
+      return searcher.think(state, { ...options, ...settings, seed: random(1 << 30) })[0]!.action;
     },
   };
 }

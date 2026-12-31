@@ -203,7 +203,7 @@ describe('the search bot', () => {
 
   it('plays legal games for 3 players', () => {
     const three = engineFor(3);
-    const bot = createSearchBot({ turns: 40, tags: 150 });
+    const bot = createSearchBot({ turns: { simulations: 40, root: 'halving' }, tags: { simulations: 150 } });
     const state = three.allocState();
     three.newGame(state, dealFromSeed(three.config, 50_170_000));
     const random = createRandom(1);

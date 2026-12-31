@@ -2,22 +2,33 @@
  * The search against a greedy bot or against itself with other settings, on identical deals with the seats rotated. One
  * JSON line per deal is appended to <out>; a summary of the whole file is printed.
  * search-match.ts <out.jsonl> <players> <first deal> <deals> <mine> <theirs>
- * mine, theirs: a bot's name, or JSON as for createSearchBot: {"turns": 600, "tags": 2400, "reuse": false, ...}
+ * mine, theirs: a bot's name, or JSON as for createSearchBot: {"turns": {"simulations": 600}, "reuse": false}. Instead of
+ * settings, "turns" and "tags" can also be the name of the bot that decides them. "old" is the trial's OpenSpiel search.
  */
 import { appendFileSync, readFileSync } from 'node:fs';
 import { createBot, type Bot } from '../src/bots/index.ts';
 import { playDeal, summarise, type DealResult } from '../src/bots/match.ts';
 import { MODULES } from '../src/deck/modules.ts';
 import { createEngine, defaultConfig, Phase } from '../src/engine/index.ts';
-import { BUDGET, createSearchBot } from '../src/search/index.ts';
+import { createSearchBot } from '../src/search/index.ts';
 
 const [, , out, playersArg, first, deals, mine, theirs] = process.argv;
 const players = Number(playersArg) as 2 | 3 | 4;
 
+const OLD = { turns: { simulations: 600 }, tags: { simulations: 2400 }, decide: false, reuse: false };
+
 function botFrom(text: string): Bot {
+  if (text === 'old') return createSearchBot(OLD);
   if (!text.startsWith('{')) return createBot(text);
-  const { turns = BUDGET.turns, tags = BUDGET.tags, ...options } = JSON.parse(text);
-  return createSearchBot({ turns, tags }, options);
+  const options = JSON.parse(text);
+  const named: Partial<Record<Phase, Bot>> = {};
+  for (const [kind, phase] of [['turns', Phase.Turn], ['tags', Phase.Tags]] as const) {
+    if (typeof options[kind] !== 'string') continue;
+    named[phase] = createBot(options[kind]);
+    delete options[kind];
+  }
+  const search = createSearchBot(options);
+  return { name: text, choose: (engine, state, random) => (named[engine.phase(state)] ?? search).choose(engine, state, random) };
 }
 
 const time = { [Phase.Tags]: 0, [Phase.Turn]: 0, [Phase.Over]: 0 };

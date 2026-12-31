@@ -1,17 +1,19 @@
 /**
  * Time per decision on fixed positions of greedy games, and a fingerprint of every decision's visit shares, so that two
  * versions can be compared for speed and for being the same search.
- * bench.ts [repeats] [simulations as a share of the default] [fingerprints: file to write]
+ * bench.ts [repeats] [simulations as a share of the default] [full] [fingerprints: file to write]
  */
 import { writeFileSync } from 'node:fs';
 import { createBot } from '../src/bots/index.ts';
 import { createEngine, createRandom, dealFromSeed, defaultConfig, Phase, type Engine, type State } from '../src/engine/index.ts';
 import { ROUND } from '../src/engine/layout.ts';
 import { MODULES } from '../src/deck/modules.ts';
-import { BUDGET, createSearcher } from '../src/search/index.ts';
+import { createSearcher, SETTINGS } from '../src/search/index.ts';
 
 const [, , repeats = '3', part = '1', how, file] = process.argv;
 const full = how === 'full';
+/** 'full': exactly the search of the trial with OpenSpiel. */
+const TRIAL = { turns: { simulations: 600 }, tags: { simulations: 2400 } };
 const ROUNDS = [0, 1, 3, 5, 7, 8];
 
 interface Position { state: State; kind: 'tags' | 'turns'; round: number; seed: number }
@@ -45,11 +47,12 @@ for (const players of [2, 4] as const) {
   const list = positions(engine);
   for (let repeat = -1; repeat < +repeats; repeat++) {
     for (const kind of ['tags', 'turns'] as const) {
+      const settings = (full ? TRIAL : SETTINGS)[kind];
       const these = list.filter((p) => p.kind === kind);
       const start = performance.now();
       for (const p of these) {
         const policy = searcher.think(p.state, {
-          simulations: BUDGET[kind] * +part, seed: createRandom(p.seed)(1 << 30), decide: !full, reuse: false,
+          ...settings, simulations: settings.simulations * +part, seed: createRandom(p.seed)(1 << 30), decide: !full, reuse: false,
         });
         if (repeat < 0) prints.push(policy.map((q) => `${q.action}:${q.share}`).join(' '));
       }
