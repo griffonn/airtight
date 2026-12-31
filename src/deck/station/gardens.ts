@@ -5,7 +5,7 @@ const G = ModuleType.Garden;
 
 /**
  * Gardens: growing beds around empty space. Hatches that face into that space are sealed by building there: two cells
- * across the Croquet Hoop, two pieces or a three-cell room with a hatch at each end of one side in the Racetrack, a
+ * across the Croquet Hoop, a straight tube in the Racetrack, a
  * T-shaped room (or two tubes) in the Atrium, one end hatch in the Mushroom Orbit and the Containment Ring.
  */
 export const ROOMS = [
