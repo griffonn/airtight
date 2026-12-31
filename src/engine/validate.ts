@@ -1,5 +1,5 @@
 /** Rejects configurations the engine or the rules cannot handle. */
-import { DX, DY } from './geometry/orientations.ts';
+import { DX, DY, MAX_CELLS, MAX_HATCHES, MAX_SIZE } from './geometry/orientations.ts';
 import type { Config, ModuleDef, PricingRule } from './types.ts';
 
 const TYPE_NAMES = ['quarters', 'garden', 'tank', 'engine', 'reactor'];
@@ -9,7 +9,7 @@ const isCount = (n: number) => Number.isInteger(n) && n >= 0;
 function moduleProblem(m: ModuleDef): string | null {
   const key = (x: number, y: number) => `${x},${y}`;
   const cells = new Set(m.cells.map(([x, y]) => key(x, y)));
-  if (m.cells.length < 2 || m.cells.length > 6) return 'needs 2 to 6 cells';
+  if (m.cells.length < 1 || m.cells.length > MAX_CELLS) return `needs 1 to ${MAX_CELLS} cells`;
   if (cells.size !== m.cells.length) return 'repeats a cell';
   if (!m.cells.every(([x, y]) => isCount(x) && isCount(y))) return 'has a cell that is negative or not whole';
   const xs = m.cells.map((c) => c[0]);
@@ -17,7 +17,7 @@ function moduleProblem(m: ModuleDef): string | null {
   if (Math.min(...xs) !== 0 || Math.min(...ys) !== 0) return 'is not moved to x = 0, y = 0';
   const width = Math.max(...xs) + 1;
   const height = Math.max(...ys) + 1;
-  if (Math.max(width, height) > 4 || Math.min(width, height) > 3) return 'does not fit in 4x3';
+  if (Math.max(width, height) > MAX_SIZE) return `does not fit in ${MAX_SIZE}x${MAX_SIZE}`;
   const reached = new Set([key(...m.cells[0]!)]);
   for (const cell of reached) {
     const [x, y] = cell.split(',').map(Number) as [number, number];
@@ -27,7 +27,7 @@ function moduleProblem(m: ModuleDef): string | null {
     }
   }
   if (reached.size !== cells.size) return 'is not in one piece';
-  if (m.hatches.length < 1 || m.hatches.length > 4) return 'needs 1 to 4 hatches';
+  if (m.hatches.length < 1 || m.hatches.length > MAX_HATCHES) return `needs 1 to ${MAX_HATCHES} hatches`;
   if (new Set(m.hatches.map(String)).size !== m.hatches.length) return 'repeats a hatch';
   for (const [x, y, side] of m.hatches) {
     if (![0, 1, 2, 3].includes(side)) return 'has a hatch with an unknown side';

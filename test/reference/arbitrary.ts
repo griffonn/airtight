@@ -51,12 +51,12 @@ const AWKWARD: readonly string[][] = [
 ];
 
 function randomCells(random: Random, size: number): [number, number][] {
-  const cells: [number, number][] = [[random(4), random(3)]];
+  const cells: [number, number][] = [[random(5), random(5)]];
   while (cells.length < size) {
     const [x, y] = cells[random(cells.length)]!;
     const [dx, dy] = STEP[random(4)]!;
     const [nx, ny] = [x + dx, y + dy];
-    if (nx >= 0 && nx < 4 && ny >= 0 && ny < 3 && !cells.some((c) => c[0] === nx && c[1] === ny)) cells.push([nx, ny]);
+    if (nx >= 0 && nx < 5 && ny >= 0 && ny < 5 && !cells.some((c) => c[0] === nx && c[1] === ny)) cells.push([nx, ny]);
   }
   return cells;
 }
@@ -71,7 +71,7 @@ function randomModule(random: Random, type: ModuleType, style: SetStyle): Module
     const picture = AWKWARD[random(AWKWARD.length)]!;
     cells = picture.flatMap((line, y) => [...line].flatMap((c, x): [number, number][] => (c === '#' ? [[x, y]] : [])));
   } else {
-    cells = randomCells(random, 2 + random(5));
+    cells = randomCells(random, random(3) === 0 ? 1 + random(16) : 2 + random(5));
   }
   const minX = Math.min(...cells.map((c) => c[0]));
   const minY = Math.min(...cells.map((c) => c[1]));
