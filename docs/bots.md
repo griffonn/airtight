@@ -11,6 +11,7 @@ Greedy bots for balance testing and tree search. A bot sees only what its seat m
 | `weights.ts`, `weights.json` | weights per player count, as data |
 | `turn.ts` | greedy turn |
 | `tags/` | `policy.ts` interface, `simple.ts`, `balanced.ts`, `worth.ts` |
+| `tags/exploit.ts` | `balanced` told the rivals' policy; measured in `research/08-greedy-fairness.md` |
 | `greedy.ts`, `onestep.ts`, `index.ts` | the bot, the old baseline, bots by name |
 | `match.ts`, `tune.ts` | paired matches, tuner |
 

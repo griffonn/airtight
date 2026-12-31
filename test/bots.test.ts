@@ -9,6 +9,7 @@ import { actionOfTags } from '../src/bots/tags/policy.ts';
 import { MODULES } from '../src/deck/modules.ts';
 
 const NAMES = ['balanced', 'random', 'deny', 'cheap', 'oldest', 'onestep'];
+const EXPLOITERS = ['oldest', 'deny', 'cheap', 'random', 'balanced'].map((name) => `exploit-${name}`);
 const engineWith = (players: 2 | 3 | 4, config: Partial<Config> = {}) =>
   createEngine({ ...defaultConfig(players, MODULES), ...config });
 const lineup = (players: number, names = NAMES): Bot[] =>
@@ -42,6 +43,18 @@ describe('legal play', () => {
         expect(playGame(engine, bots, seed).capped).toBe(false); // playGame throws on an illegal action
       }
     });
+  }
+
+  for (const players of [2, 3, 4] as const) {
+    it(`finishes games for ${players} players with every exploiter, the same ones each time`, () => {
+      const engine = engineWith(players);
+      EXPLOITERS.forEach((name, i) => {
+        const play = () => playGame(engine, [createBot(name), ...lineup(players - 1)], i);
+        const first = play();
+        expect(first.capped).toBe(false);
+        expect(play()).toEqual(first);
+      });
+    }, 60_000);
   }
 
   const unusual: Partial<Config>[] = [
@@ -78,7 +91,7 @@ describe('legal play', () => {
 });
 
 describe('hidden information', () => {
-  for (const name of NAMES) {
+  for (const name of [...NAMES, ...EXPLOITERS]) {
     it(`${name} is not swayed by the deck or by tags chosen before it`, () => {
       const engine = engineWith(3);
       const other = engine.allocState();

@@ -3,6 +3,7 @@ import type { Bot } from './bot.ts';
 import { createGreedyBot } from './greedy.ts';
 import { createOneStepBot } from './onestep.ts';
 import { balancedTags } from './tags/balanced.ts';
+import { exploitTags } from './tags/exploit.ts';
 import type { TagPolicy } from './tags/policy.ts';
 import { cheapTags, denyTags, oldestTags, randomTags } from './tags/simple.ts';
 import type { Weights } from './weights.ts';
@@ -19,6 +20,12 @@ export const TAG_POLICIES: Readonly<Record<string, TagPolicy>> = {
   deny: denyTags,
   cheap: cheapTags,
   oldest: oldestTags,
+  'exploit-oldest': exploitTags(oldestTags),
+  'exploit-deny': exploitTags(denyTags),
+  'exploit-cheap': exploitTags(cheapTags),
+  'exploit-random': exploitTags(randomTags),
+  // Each guess is a whole run of balanced, so a third as many guesses.
+  'exploit-balanced': exploitTags(balancedTags(), 16),
 };
 
 /** A greedy bot by its tagging policy, or 'onestep'. */

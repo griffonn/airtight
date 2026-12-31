@@ -1,6 +1,7 @@
 /**
  * node bench/tournament.ts [--players 2] [--deals 200] [--workers 3] [--seed 1] [--config '{"startCoins":8}'] A:B ...
- * Each A:B plays bot A in one seat against copies of B in the others. Bots: balanced random deny cheap oldest onestep.
+ * Each A:B plays bot A in one seat against copies of B in the others. Bots: balanced random deny cheap oldest onestep, and
+ * exploit-<policy> (not onestep).
  */
 import { parseArgs } from 'node:util';
 import { createPool } from './pool.ts';
