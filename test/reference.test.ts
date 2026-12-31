@@ -77,24 +77,24 @@ describe(lastRoundGame.name, () => {
   it('pays the top rival tag to the rival and the own tag to the bank', () => {
     const game = play(lastRoundGame, 3);
     // Slot 2: rival tag 3, own tag 3.
-    expect(coins(game)).toEqual([2, 11]);
-    expect(game.view().players[0]).toMatchObject({ freeTubes: 1, coins: 2 });
+    expect(coins(game)).toEqual([4, 13]);
+    expect(game.view().players[0]).toMatchObject({ freeTubes: 1, coins: 4 });
     expect(game.view().players[0]!.pieces[1]).toEqual({ kind: 'module', def: 2, orientation: 0, x: 17, y: 16, airtight: true });
-    // Tank 5 points + demand for tanks 4; coins 2 and 11 score 0 and 3.
-    expect(totals(game)).toEqual([9, 3]);
+    // Tank 5 points + demand for tanks 4; coins 4 and 13 score 1 and 4.
+    expect(totals(game)).toEqual([10, 4]);
   });
 
   it('uses a free tube before buying one, and buys one per turn', () => {
     const game = play(lastRoundGame, 4);
-    expect(coins(game)).toEqual([2, 11]);
+    expect(coins(game)).toEqual([4, 13]);
     expect(game.view()).toMatchObject({ actionsLeft: 0, mayEndTurn: true, tubeBought: false });
     const legal = game.legalActions();
     expect(legal).not.toContain(SCAVENGE);
     expect(buys(game)).toEqual([]);
-    expect(legal.some((a) => (a & 7) === ActionKind.Tube)).toBe(true); // 2 coins buy one
+    expect(legal.some((a) => (a & 7) === ActionKind.Tube)).toBe(true); // 2 of the 4 coins buy one
     game.apply(legal.find((a) => (a & 7) === ActionKind.Tube)!);
     expect(game.view()).toMatchObject({ tubeBought: true });
-    expect(coins(game)).toEqual([0, 11]);
+    expect(coins(game)).toEqual([2, 13]);
     expect(game.legalActions()).toEqual([END_TURN]);
   });
 
@@ -105,24 +105,24 @@ describe(lastRoundGame.name, () => {
       shelf: [{ module: 6, age: 0 }, { module: 1, age: 1 }, { module: 8, age: 0 }, { module: 3, age: 1 }, { module: 4, age: 1 }],
       tags: [null, null],
     });
-    expect(coins(game)).toEqual([3, 5]);
-    expect(totals(game)).toEqual([10, 10]); // 5+4+1 and 4+1 (quarters)+4+1
+    expect(coins(game)).toEqual([5, 7]);
+    expect(totals(game)).toEqual([10, 11]); // 5+4+1 and 4+1 (quarters)+4+2
   });
 
   it('counts the bounty towards what a buyer can afford', () => {
     const game = play(lastRoundGame, 9);
     expect(game.seat()).toBe(1);
-    // Coins 5, bounty 1 on slots 1, 3, 4. Prices (rival + own): 1+2, 2+1, 3+3, 4+5, 5+4.
-    expect(buys(game)).toEqual([0, 1]);
+    // Coins 7, bounty 1 on slots 1, 3, 4. Prices (rival + own): 2+1, 1+2, 5+3, 3+5, 4+4.
+    expect(buys(game).sort()).toEqual([0, 1, 3, 4]);
   });
 
   it('scores a garden that hates quarters it does not touch', () => {
     const game = play(lastRoundGame, 11);
-    // Printed 4+3, quarters 1, garden 4 of its 5 empty neighbours, demand 4, coins 3 -> 1.
+    // Printed 4+3, quarters 1, garden 4 of its 5 empty neighbours, demand 4, coins 5 -> 1.
     expect(game.scores()[1]).toEqual({
       printed: 7, neighbours: 0, blocked: 0, quarters: 1, gardens: 4, contracts: 0, demand: 4, coins: 1, total: 17,
     });
-    expect(coins(game)).toEqual([4, 3]);
+    expect(coins(game)).toEqual([6, 5]);
   });
 
   it('ends after the last round', () => {
@@ -133,8 +133,8 @@ describe(lastRoundGame.name, () => {
       shelf: [{ module: 6, age: 1 }, null, { module: 8, age: 1 }, { module: 3, age: 2 }, { module: 4, age: 2 }],
     });
     expect(game.legalActions()).toEqual([]);
-    expect(coins(game)).toEqual([7, 3]);
-    expect(totals(game)).toEqual([11, 17]);
+    expect(coins(game)).toEqual([9, 5]);
+    expect(totals(game)).toEqual([12, 17]);
     expect(game.events).toContain('deck-out ending');
   });
 });
@@ -142,22 +142,23 @@ describe(lastRoundGame.name, () => {
 describe(tieGame.name, () => {
   it('gives a tie to the nearest rival clockwise from the buyer', () => {
     // Seat 1 buys slot 0; seats 0 and 2 both tagged it 5. Seat 2 comes first clockwise.
-    expect(coins(play(tieGame, 4))).toEqual([8, 2, 13]);
+    expect(coins(play(tieGame, 4))).toEqual([10, 4, 15]);
     // Seat 2 buys slot 1; seats 0 and 1 both tagged it 1; seat 0 comes first. Price 2, bounty 3: a net gain of 1.
     const game = play(tieGame, 13);
-    expect(coins(game)).toEqual([14, 2, 19]);
+    expect(coins(game)).toEqual([16, 4, 21]);
     expect(game.events).toContain('purchase with net gain');
   });
 
   it('pays a bounty per round of age', () => {
     // Slot 2 has age 2: seat 0 pays 5 + 5 and gets 6.
-    expect(coins(play(tieGame, 22))).toEqual([15, 12, 19]);
+    expect(coins(play(tieGame, 22))).toEqual([17, 14, 21]);
   });
 
   it('ends when the last round is played out', () => {
     const game = play(tieGame);
     expect(game.view()).toMatchObject({ phase: Phase.Over, round: 3, startSeat: 1, deckLeft: 0 });
-    expect(game.events).toContain('no-purchase ending');
+    // Nobody buys in the last round either.
+    expect(game.events).toContain('deck-out ending');
   });
 });
 
@@ -180,11 +181,24 @@ describe(idleGame.name, () => {
     expect(buys(play(idleGame, 2))).toEqual([0, 1]);
   });
 
-  it('ends without a purchase, with the deck not empty', () => {
+  it('goes on through rounds without a purchase, ageing the shelf', () => {
+    const game = play(idleGame, 18);
+    expect(game.view()).toMatchObject({ phase: Phase.Tags, round: 3, startSeat: 0, lastRound: false, deckLeft: 2 });
+    expect(game.view().shelf.map((s) => s!.age)).toEqual([3, 3, 3, 3, 3]);
+    expect(coins(game)).toEqual([20, 20]);
+    expect(game.events).toContain('round without a purchase');
+  });
+
+  it('sells the aged modules and ends after the last round', () => {
+    // Slot 0 costs 1+1 and brings 3.
+    expect(coins(play(idleGame, 21))).toEqual([21, 21]);
     const game = play(idleGame);
-    expect(game.view()).toMatchObject({ phase: Phase.Over, round: 0, startSeat: 1, lastRound: false, deckLeft: 2 });
-    expect(game.view().shelf.map((s) => s!.age)).toEqual([1, 1, 1, 1, 1]);
-    expect(totals(game)).toEqual([3, 3]); // 10 coins
+    expect(game.view()).toMatchObject({ phase: Phase.Over, round: 4, startSeat: 1, lastRound: true, deckLeft: 0 });
+    expect(game.view().shelf.map((s) => s?.age ?? null)).toEqual([1, 1, null, 5, 5]);
+    expect(coins(game)).toEqual([31, 18]);
+    // Demand 4 each; quarters by the hub 1, or garden 4; coins 10 and 6.
+    expect(totals(game)).toEqual([15, 14]);
+    expect(game.events).toContain('deck-out ending');
   });
 });
 

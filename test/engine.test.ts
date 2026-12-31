@@ -110,10 +110,10 @@ const cornerPart = (type: ModuleType) => mod(type, ['#', '#'], '00N 01E');
 const CORNER = [14, 16] as const;
 
 describe('setup', () => {
-  it('gives each player a hub and 8 coins and puts the first five cards on the shelf', () => {
+  it('gives each player a hub and 10 coins and puts the first five cards on the shelf', () => {
     const t = game([], { players: 3 });
     expect(t.view.players).toEqual(Array(3).fill({
-      coins: 8, freeTubes: 0, contractPoints: [0, 0, 0],
+      coins: 10, freeTubes: 0, contractPoints: [0, 0, 0],
       pieces: [{ kind: 'hub', def: 0, orientation: 0, x: 15, y: 15, airtight: false }],
     }));
     expect(t.view.shelf).toEqual([0, 1, 2, 3, 4].map((module) => ({ module, age: 0 })));
@@ -195,17 +195,28 @@ describe('turns and rounds', () => {
     expect(t.legal()).toContain(SCAVENGE);
     expect(t.legal()).not.toContain(END_TURN);
     t.do(SCAVENGE);
-    expect(t.player(0).coins).toBe(13);
+    expect(t.player(0).coins).toBe(15);
     expect(t.view).toMatchObject({ actionsLeft: 0, mayEndTurn: true });
     expect(t.legal()).not.toContain(SCAVENGE);
     expect(t.legal().some((a) => actionKind(a) === ActionKind.Buy)).toBe(false);
   });
 
-  it('end the game when nobody buys', () => {
-    const t = game([]).tag().scavengeAndEnd().scavengeAndEnd();
-    expect(t.view).toMatchObject({ phase: Phase.Over, seat: -1, round: 0, startSeat: 0, actionsLeft: 0 });
+  it('go on without limit while nobody buys, and still end after the last round', () => {
+    const t = game([], { config: { deckPerPlayer: 1 } }); // 7 cards: 2 to come
+    for (let round = 0; round < 30; round++) t.tag().scavengeAndEnd().scavengeAndEnd();
+    expect(t.view).toMatchObject({ phase: Phase.Tags, round: 30, lastRound: false, deckLeft: 2 });
+    expect(t.view.shelf).toEqual([0, 1, 2, 3, 4].map((module) => ({ module, age: 30 })));
+    t.tag();
+    expect(t.view.seat).toBe(0);
+    const before = t.player(0).coins;
+    t.buyFirst(0).do(END_TURN);
+    expect(t.player(0).coins).toBe(before + 30 - 1 - 1); // bounty, the rival's tag 1, the own tag 1
+    t.buyFirst(1).do(END_TURN);
+    expect(t.view).toMatchObject({ round: 31, lastRound: true, deckLeft: 0 });
+    t.tag().scavengeAndEnd().scavengeAndEnd(); // a last round without a purchase
+    expect(t.view).toMatchObject({ phase: Phase.Over, seat: -1, round: 31, actionsLeft: 0 });
     expect(t.view).toMatchObject({ mayEndTurn: false, tubeBought: false, tags: [null, null] });
-    expect(t.view.shelf[0]).toEqual({ module: 0, age: 1 });
+    expect(t.view.shelf[2]).toEqual({ module: 2, age: 32 });
     expect(t.legal()).toEqual([]);
   });
 
@@ -234,7 +245,7 @@ describe('Stake', () => {
   it('pays the highest rival tag to its owner and the own tag to the bank', () => {
     const t = game([], { players: 3 }).tag([2, 1, 3, 4, 5], [4, 1, 2, 3, 5], [3, 1, 2, 4, 5]);
     t.buyFirst(0);
-    expect([0, 1, 2].map((s) => t.player(s).coins)).toEqual([8 - 4 - 2, 8 + 4, 8]);
+    expect([0, 1, 2].map((s) => t.player(s).coins)).toEqual([10 - 4 - 2, 10 + 4, 10]);
   });
 
   it('breaks ties by the nearest clockwise from the buyer', () => {
@@ -335,8 +346,6 @@ describe('placement', () => {
     t.do(west);
     expect(t.engine.scores(t.state)[0]!.blocked).toBe(0); // the seam column is empty
     t.do(SCAVENGE, END_TURN);
-    if (t.view.phase === Phase.Turn) t.scavengeAndEnd();
-    expect(t.view.phase).toBe(Phase.Over);
     expect(t.player(0).pieces.at(-1)).toMatchObject({ kind: 'tube', x: 18, y: 15 });
   });
 });
@@ -347,7 +356,7 @@ describe('tubes', () => {
 
   it('cost 2 coins, and only one can be bought per turn', () => {
     const t = game([]).tag().do(crossingWest);
-    expect(t.player(0).coins).toBe(6);
+    expect(t.player(0).coins).toBe(8);
     expect(t.view.tubeBought).toBe(true);
     expect(t.engine.isLegal(t.state, crossingEast)).toBe(false);
     t.do(SCAVENGE);
@@ -674,6 +683,6 @@ describe('the pricing seam', () => {
   it('takes another rule without changes to the rest of the engine', () => {
     const t = game([], { pricing: posted, config: { mode: 'own-tag' } }).tag([5, 4, 3, 2, 1], [1, 2, 3, 4, 5]);
     t.buyFirst(0);
-    expect(t.view.players.map((p) => p.coins)).toEqual([3, 8]);
+    expect(t.view.players.map((p) => p.coins)).toEqual([5, 10]);
   });
 });

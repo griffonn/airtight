@@ -61,6 +61,8 @@ export class Reference implements ReferenceGame {
   tubeBought = false;
   reactorUsed = false;
   boughtThisRound = false;
+  /** Rounds in a row, up to now, in which nobody bought a module. */
+  idleRounds = 0;
 
   constructor(config: Config, deal: Deal) {
     this.config = config;
@@ -245,8 +247,12 @@ export class Reference implements ReferenceGame {
     this.actionsLeft = 0;
     this.acted = false;
     this.tubeBought = false;
-    if (this.lastRound || !this.boughtThisRound) {
-      this.events.push(this.boughtThisRound ? 'deck-out ending' : 'no-purchase ending');
+    this.idleRounds = this.boughtThisRound ? 0 : this.idleRounds + 1;
+    if (!this.boughtThisRound) this.events.push('round without a purchase');
+    if (this.idleRounds === 5) this.events.push('five rounds without a purchase in a row');
+    if (this.lastRound) {
+      if (!this.boughtThisRound) this.events.push('last round without a purchase');
+      this.events.push('deck-out ending');
       this.phase = Phase.Over;
       return;
     }
@@ -280,6 +286,8 @@ export class Reference implements ReferenceGame {
       if (ties > 1) this.events.push('tag tie between rivals');
       if (bounty > top + own) this.events.push('purchase with net gain');
       if (player.coins < top + own) this.events.push('purchase affordable only thanks to the bounty');
+      if (this.shelf[what]!.age >= 10) this.events.push('purchase at age 10 or more');
+      if (this.idleRounds >= 5) this.events.push('purchase after five rounds without one');
       player.coins += bounty - top - own;
       this.players[owner]!.coins += top;
       this.shelf[what] = null;

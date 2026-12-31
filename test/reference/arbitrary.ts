@@ -207,9 +207,11 @@ export function pick(game: Reference, legal: readonly Action[], style: PlayStyle
   // Declining an extra action must happen now and then.
   if (end && (game.actionsLeft === 0 || random(8) === 0)) return END_TURN;
 
-  // A staller lets one module a round be sold, so that the rest of the shelf ages. An idler often sells none.
+  // A staller lets one module a round be sold, so that the rest of the shelf ages. Idlers sell next to nothing for
+  // seven rounds, then buy for three; some deals' idlers give up buying altogether, so ages and coins grow to the cap.
   const holdBack =
-    (style === 'staller' && game.boughtThisRound && random(10) !== 0) || (style === 'idle' && random(3) !== 0);
+    (style === 'staller' && game.boughtThisRound && random(10) !== 0) || (style === 'idle' && random(50) !== 0 &&
+      (game.deal.demand[0] === 0 ? game.round >= 2 : game.round % 10 < 7));
   if (buys.length > 0 && (!holdBack || !scavenge) && random(20) !== 0) {
     const slots = [...new Set(buys.map((a) => (a >>> 3) & 7))];
     const age = (s: number) => game.shelf[s]!.age;

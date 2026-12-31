@@ -46,7 +46,7 @@ export const lastRoundGame: Script = {
     tags('12345'), tags('54321'),
     east(2), tube(0, 0, 14, 15), END_TURN, // seat 0: tank, airtight at once, then the free crossing on the west
     east(0), END_TURN, // seat 1: quarters
-    tags('21345'), tags('12354'),
+    tags('21534'), tags('12354'),
     west(1), END_TURN, // seat 1: garden
     SCAVENGE, tube(1, 2, 15, 14), END_TURN, // seat 0: the long tube, turned half round, over the hub
   ],
@@ -88,12 +88,27 @@ export const reactorGame: Script = {
   ],
 };
 
-/** An engine's coins come too late to pay for it; a game ends when a whole round buys nothing. */
+/** A round of two players who both only scavenge. */
+const idleRound: readonly Action[] = [tags('12345'), tags('12345'), SCAVENGE, END_TURN, SCAVENGE, END_TURN];
+
+/**
+ * Three rounds in which nobody buys, then purchases of the aged modules, one of them in the last round. Also: an engine's
+ * coins come too late to pay for it.
+ */
 export const idleGame: Script = {
-  name: 'nobody buys',
+  name: 'three idle rounds, then purchases',
   config: { ...defaultConfig(2, [dom(0, '00W', 0), dom(1, '00W', 0), dom(2, '00W', 0), dom(3, '00W', 0), dom(4, '00W', 0), ...plain]), deckPerPlayer: 1, startCoins: 5, engineCoinsPerHatch: 3 },
   deal: { order: [0, 1, 2, 3, 4, 5, 6], contracts: [2, 3, 4], demand: [0, 1], startSeat: 1 },
-  actions: [tags('12345'), tags('12345'), SCAVENGE, END_TURN, SCAVENGE, END_TURN],
+  actions: [
+    ...idleRound, ...idleRound, ...idleRound,
+    tags('12345'), tags('12345'),
+    east(0), END_TURN, // seat 0 starts: quarters, price 2, bounty 3
+    east(1), END_TURN, // seat 1: garden, price 4, bounty 3
+    // Refill takes the last two modules, so this is the last round.
+    tags('12345'), tags('12345'),
+    west(2), END_TURN, // seat 1: tank, price 6, bounty 4
+    SCAVENGE, END_TURN,
+  ],
 };
 
 export const SCRIPTS: readonly Script[] = [lastRoundGame, tieGame, reactorGame, idleGame];

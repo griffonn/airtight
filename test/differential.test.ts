@@ -3,6 +3,7 @@
  *
  *   DIFF_GAMES=5000 pnpm vitest run test/differential.test.ts   more random games (default below)
  *   DIFF_SEED=1234 DIFF_GAMES=1 ...                             replay one random game by its seed
+ *   DIFF_CAP=2000 ...                                           actions after which a random game is cut off
  *   DIFF_REF_ONLY=1 ...                                         no engine: coverage counts of the reference alone
  */
 import { existsSync } from 'node:fs';
@@ -22,6 +23,10 @@ const REF_ONLY = process.env['DIFF_REF_ONLY'] === '1';
 const ENGINE_EXISTS = existsSync(INDEX);
 const GAMES = Number(process.env['DIFF_GAMES'] ?? 300);
 const FIRST_SEED = Number(process.env['DIFF_SEED'] ?? 1);
+/** A game need not end: a random one is cut off here, after comparing that position like any other, and counted. */
+const CAP = Number(process.env['DIFF_CAP'] ?? 600);
+/** The same for playing out a reshuffled copy. */
+const PLAYOUT_CAP = 300;
 /** Below this many games the random ones are not expected to reach every rare state. */
 const ENOUGH_FOR_COVERAGE = 300;
 
@@ -37,8 +42,13 @@ const RARE: readonly string[] = [
   'purchase affordable only thanks to the bounty',
   'tag tie between rivals',
   'free tube used',
-  'no-purchase ending',
+  'round without a purchase',
+  'five rounds without a purchase in a row',
+  'purchase after five rounds without one',
+  'purchase at age 10 or more',
+  'last round without a purchase',
   'deck-out ending',
+  'cut off at the action cap',
   'partial last shelf',
   'span limit binding',
   'station wraps the torus',
@@ -55,7 +65,7 @@ beforeAll(async () => {
 });
 
 const gamesWith = new Map<string, number>();
-const tallied = { games: 0, actions: 0, reshuffles: 0, reshufflesThatMoved: 0 };
+const tallied = { games: 0, capped: 0, actions: 0, reshuffles: 0, reshufflesThatMoved: 0, playoutsCut: 0 };
 
 function record(game: Reference): void {
   for (const event of new Set(game.events)) gamesWith.set(event, (gamesWith.get(event) ?? 0) + 1);
@@ -136,7 +146,7 @@ function checkReshuffle(engine: Engine, state: State, game: Reference, history: 
   const seen: number[] = deal.order.slice(0, game.deckNext);
   const actions = [...history];
   let previous = before;
-  while (previous.phase !== Phase.Over) {
+  for (let step = 0; previous.phase !== Phase.Over && step < PLAYOUT_CAP; step++) {
     const legal = legalOf(engine, clone);
     const buys = legal.filter((a) => (a & 7) === ActionKind.Buy);
     const others = legal.filter((a) => (a & 7) !== ActionKind.Tube);
@@ -164,6 +174,7 @@ function checkReshuffle(engine: Engine, state: State, game: Reference, history: 
   expect(previous).toEqual(replay.view());
 
   tallied.reshuffles++;
+  if (previous.phase !== Phase.Over) tallied.playoutsCut++;
   if (seen.some((m, i) => m !== deal.order[i])) tallied.reshufflesThatMoved++;
 }
 
@@ -180,7 +191,7 @@ function describeFailure(label: string, config: Config, deal: Deal, actions: rea
 /** One game, in lockstep if there is an engine. `choose` returns null to stop. */
 function play(
   label: string, config: Config, deal: Deal, choose: (game: Reference, legal: Action[], step: number) => Action | null,
-  random: Random,
+  random: Random, cap?: number,
 ): void {
   const engine = REF_ONLY ? null : createEngine(config);
   const state = engine?.allocState();
@@ -190,7 +201,7 @@ function play(
   try {
     engine?.newGame(state!, deal);
     for (let step = 0; ; step++) {
-      expect(step, 'the game does not end').toBeLessThan(5000);
+      if (cap === undefined) expect(step, 'the scripted game does not end').toBeLessThan(5000);
       const legal = engine ? compare(engine, state!, game) : game.legalActions();
       if (engine) {
         if (random(6) === 0) probe(engine, state!, game, legal, random);
@@ -201,6 +212,11 @@ function play(
         }
       }
       if (game.phase === Phase.Over) break;
+      if (step === cap) {
+        tallied.capped++;
+        game.events.push('cut off at the action cap');
+        break;
+      }
       const action = choose(game, legal, step);
       if (action === null) break;
       engine?.apply(state!, action);
@@ -247,13 +263,14 @@ describe.skipIf(!ENGINE_EXISTS && !REF_ONLY)(
       for (let seed = FIRST_SEED; seed < FIRST_SEED + GAMES; seed++) {
         const { config, deal, style } = randomScenario(seed);
         const random = seeded(seed ^ 0x5eed);
-        play(`random game, seed ${seed}`, config, deal, (game, legal) => pick(game, legal, style, random), random);
+        play(`random game, seed ${seed}`, config, deal, (game, legal) => pick(game, legal, style, random), random, CAP);
       }
+      console.log(`${GAMES} random games from seed ${FIRST_SEED}: ${tallied.capped} cut off at ${CAP} actions; ${tallied.playoutsCut} of ${tallied.reshuffles} reshuffle playouts cut off at ${PLAYOUT_CAP}.`);
     });
 
     it.skipIf(GAMES < ENOUGH_FOR_COVERAGE)('reaches the rare states', () => {
       const counts = [...new Set([...RARE, ...gamesWith.keys()])].sort().map((e) => `${String(gamesWith.get(e) ?? 0).padStart(6)}  ${e}`);
-      console.log(`${tallied.games} games, ${tallied.actions} actions, ${tallied.reshuffles} reshuffles checked (${tallied.reshufflesThatMoved} moved a seen card). Games reaching each state:\n${counts.join('\n')}`);
+      console.log(`${tallied.games} games (${tallied.capped} cut off), ${tallied.actions} actions, ${tallied.reshuffles} reshuffles checked (${tallied.reshufflesThatMoved} moved a seen card). Games reaching each state:\n${counts.join('\n')}`);
       expect(RARE.filter((e) => !gamesWith.has(e))).toEqual([]);
     });
 

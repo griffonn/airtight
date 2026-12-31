@@ -32,9 +32,10 @@ Points per round a best-responding rival gains against a habit (higher = the hab
 
 ## Stake, checked
 - **You can always start.** With a full shelf, top rival tags add up to at most 25 and your own to 15, so the five prices
-  add up to at most 40 and one of them is at most 8: the starting coins. (Only guaranteed before anyone has bought.)
+  add up to at most 40 and one of them is at most 8, below the 10 starting coins. (Only guaranteed before anyone has bought.)
 - **No stalling.** Scavenging is worth 5 coins, 1.7 points; a typical room is worth clearly more than its price, and every
-  round with a purchase uses up the deck. A round without one ends the game.
+  round with a purchase uses up the deck. Since 2026-12-31 nothing else ends
+  the game: self-play showed that ending it after a round without a purchase cut half the two-player games short.
 - **The tension:** a low tag on the room you want is cheap if you get it, and cheap for your rival if you don't.
 
 ## Not settled by theory

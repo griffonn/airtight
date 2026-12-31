@@ -8,7 +8,7 @@ export function defaultConfig(players: 2 | 3 | 4, modules: readonly ModuleDef[])
     mode: 'stake',
     bountyPerRound: 1,
     deckPerPlayer: 7,
-    startCoins: 8,
+    startCoins: 10,
     scavengeCoins: 5,
     tubeCost: 2,
     engineCoinsPerHatch: 2,

@@ -1,7 +1,7 @@
 /** The frame around the turns: setup, refill, ageing, and the end of the game. */
 import { emptyStation, placePiece } from './geometry/station.ts';
 import {
-  ACTED, ACTIONS_LEFT, AGE, BOUGHT_THIS_ROUND, COINS, CONTRACT, CONTRACTS_IN_PLAY, DECK, DECK_POSITION, DEMAND,
+  ACTED, ACTIONS_LEFT, AGE, COINS, CONTRACT, CONTRACTS_IN_PLAY, DECK, DECK_POSITION, DEMAND,
   LAST_ROUND, PHASE, playerAt, REACTOR_USED, ROUND, SEAT, SHELF, SLOTS, START_SEAT, STATION, TUBE_BOUGHT, type Rules,
 } from './layout.ts';
 import { HUB_AT, HUB_SHAPE } from './pieces.ts';
@@ -17,7 +17,6 @@ function refill(rules: Rules, s: Int32Array): void {
 
 function startRound(rules: Rules, s: Int32Array): void {
   s[LAST_ROUND] = s[DECK_POSITION] === rules.deckSize ? 1 : 0;
-  s[BOUGHT_THIS_ROUND] = 0;
   s[PHASE] = Phase.Tags;
   startTagging(s);
 }
@@ -42,7 +41,7 @@ export function setUpGame(rules: Rules, s: Int32Array, deal: Deal): void {
 
 /** Asked after ageing, at the end of every round. */
 function gameEnds(s: Int32Array): boolean {
-  return s[LAST_ROUND] === 1 || s[BOUGHT_THIS_ROUND] === 0;
+  return s[LAST_ROUND] === 1;
 }
 
 function endRound(rules: Rules, s: Int32Array): void {
