@@ -35,7 +35,7 @@ export const CONTRACT_POINTS = 3;
 export const COMPLETED = CONTRACT_POINTS + CONTRACTS_IN_PLAY; // bit per contract in play
 export const OF_TYPE = COMPLETED + 1; // [type * 2 + word]: which pieces are modules of a type
 export const STATION = OF_TYPE + 2 * TYPES;
-const PLAYER_SIZE = STATION + STATION_SIZE;
+export const PLAYER_SIZE = STATION + STATION_SIZE;
 
 export interface Rules {
   readonly config: Config;
@@ -44,6 +44,7 @@ export interface Rules {
   readonly players: number;
   readonly deckSize: number;
   readonly playersAt: number;
+  readonly playerSize: number;
   readonly stateSize: number;
   readonly moduleType: Int32Array;
   readonly modulePoints: Int32Array;
@@ -54,9 +55,10 @@ export interface Rules {
   readonly sealed: Int32Array; // what placePiece writes
 }
 
-export const playerAt = (rules: Rules, seat: number) => rules.playersAt + seat * PLAYER_SIZE;
+export const playerAt = (rules: Rules, seat: number) => rules.playersAt + seat * rules.playerSize;
 
-export function createRules(config: Config, pricing: PricingRule): Rules {
+/** `playerSize` lets the search keep a handle where the station would be. */
+export function createRules(config: Config, pricing: PricingRule, playerSize = PLAYER_SIZE): Rules {
   const { modules, players } = config;
   const deckSize = SLOTS + config.deckPerPlayer * players;
   const playersAt = DECK + deckSize;
@@ -67,7 +69,8 @@ export function createRules(config: Config, pricing: PricingRule): Rules {
     players,
     deckSize,
     playersAt,
-    stateSize: playersAt + players * PLAYER_SIZE,
+    playerSize,
+    stateSize: playersAt + players * playerSize,
     moduleType: Int32Array.from(modules, (m) => m.type),
     modulePoints: Int32Array.from(modules, (m) => m.points),
     namedType: Int32Array.from(modules, (m) => m.names?.type ?? 0),

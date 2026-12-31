@@ -111,7 +111,7 @@ export function isLegalTurn(rules: Rules, s: Int32Array, action: Action): boolea
 }
 
 /** Places a piece of a player and resolves it: airtight bonuses, then contracts. */
-function place(rules: Rules, s: Int32Array, player: number, shape: number, action: Action): void {
+export function place(rules: Rules, s: Int32Array, player: number, shape: number, action: Action): void {
   const station = player + STATION;
   const table = rules.orientations;
   const orientation = actionOrientation(action);
@@ -134,8 +134,8 @@ function place(rules: Rules, s: Int32Array, player: number, shape: number, actio
   checkContracts(rules, s, player, newest);
 }
 
-/** Applies a buy, tube or scavenge. EndTurn belongs to the round. */
-export function applyTurnAction(rules: Rules, s: Int32Array, action: Action): void {
+/** Applies a buy, tube or scavenge. EndTurn belongs to the round. The search passes a `put` that remembers results. */
+export function applyTurnAction(rules: Rules, s: Int32Array, action: Action, put = place): void {
   const player = playerAt(rules, s[SEAT]!);
   const kind = actionKind(action);
   if (kind === ActionKind.Tube) {
@@ -144,7 +144,7 @@ export function applyTurnAction(rules: Rules, s: Int32Array, action: Action): vo
       s[player + COINS]! -= rules.config.tubeCost;
       s[TUBE_BOUGHT] = 1;
     }
-    place(rules, s, player, TUBE_SHAPES + actionSlot(action), action);
+    put(rules, s, player, TUBE_SHAPES + actionSlot(action), action);
     return;
   }
   s[ACTIONS_LEFT]!--;
@@ -160,5 +160,5 @@ export function applyTurnAction(rules: Rules, s: Int32Array, action: Action): vo
   s[player + COINS]! += rules.config.bountyPerRound * s[AGE + slot]!;
   s[SHELF + slot] = -1;
   s[AGE + slot] = 0;
-  place(rules, s, player, MODULE_SHAPES + module, action);
+  put(rules, s, player, MODULE_SHAPES + module, action);
 }

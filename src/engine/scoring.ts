@@ -27,6 +27,32 @@ function demandPoints(rules: Rules, s: Int32Array, seat: number): number {
   return points;
 }
 
+/** What a module scores for the neighbours it names. */
+function neighbourPoints(rules: Rules, s: Int32Array, player: number, piece: number, module: number): number {
+  const sign = rules.namedSign[module]!;
+  if (sign === 0) return 0;
+  const named = player + OF_TYPE + 2 * rules.namedType[module]!;
+  const touching = popCount(touchingPieces(s, player + STATION, piece, 0) & s[named]!)
+    + popCount(touchingPieces(s, player + STATION, piece, 1) & s[named + 1]!);
+  return sign * rules.config.neighbourPoints * touching;
+}
+
+/** What quarters and gardens score if they are airtight. */
+function airtightPoints(rules: Rules, s: Int32Array, station: number, piece: number, type: number): number {
+  if ((type !== ModuleType.Quarters && type !== ModuleType.Garden) || unmetHatches(s, station, piece) !== 0) return 0;
+  return Math.min(4, type === ModuleType.Garden
+    ? emptyNeighbourCells(s, station, rules.orientations, piece)
+    : popCount(touchingPieces(s, station, piece, 0)) + popCount(touchingPieces(s, station, piece, 1)));
+}
+
+/** All that one piece scores: it can change only when another piece touches it. */
+export function scorePiece(rules: Rules, s: Int32Array, player: number, piece: number): number {
+  const module = moduleOfShape(pieceShape(s, player + STATION, piece));
+  if (module < 0) return 0;
+  return rules.modulePoints[module]! + neighbourPoints(rules, s, player, piece, module)
+    + airtightPoints(rules, s, player + STATION, piece, rules.moduleType[module]!);
+}
+
 export function scoreStation(rules: Rules, s: Int32Array, seat: number, out: Int32Array): void {
   const player = playerAt(rules, seat);
   const station = player + STATION;
@@ -38,21 +64,10 @@ export function scoreStation(rules: Rules, s: Int32Array, seat: number, out: Int
     const module = moduleOfShape(pieceShape(s, station, piece));
     if (module < 0) continue;
     printed += rules.modulePoints[module]!;
-    const sign = rules.namedSign[module]!;
-    if (sign !== 0) {
-      const named = player + OF_TYPE + 2 * rules.namedType[module]!;
-      const touching = popCount(touchingPieces(s, station, piece, 0) & s[named]!)
-        + popCount(touchingPieces(s, station, piece, 1) & s[named + 1]!);
-      neighbours += sign * rules.config.neighbourPoints * touching;
-    }
-    if (unmetHatches(s, station, piece) !== 0) continue;
+    neighbours += neighbourPoints(rules, s, player, piece, module);
     const type = rules.moduleType[module]!;
-    if (type === ModuleType.Quarters) {
-      const touching = popCount(touchingPieces(s, station, piece, 0)) + popCount(touchingPieces(s, station, piece, 1));
-      quarters += Math.min(touching, 4);
-    } else if (type === ModuleType.Garden) {
-      gardens += Math.min(emptyNeighbourCells(s, station, rules.orientations, piece), 4);
-    }
+    if (type === ModuleType.Quarters) quarters += airtightPoints(rules, s, station, piece, type);
+    else if (type === ModuleType.Garden) gardens += airtightPoints(rules, s, station, piece, type);
   }
   let contracts = 0;
   for (let i = 0; i < CONTRACTS_IN_PLAY; i++) contracts += s[player + CONTRACT_POINTS + i]!;
