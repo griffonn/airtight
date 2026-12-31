@@ -29,10 +29,12 @@ export function createRandom(seed: number, stream = 0): Random {
   for (let i = 0; i < 12; i++) next();
 
   return (n) => {
-    // Reject the incomplete last group of n values, so every result is equally likely.
-    const limit = 0x1_0000_0000 - (0x1_0000_0000 % n);
     let r = next();
-    while (r >= limit) r = next();
-    return r % n;
+    // Reject the incomplete last group of n values, so every result is equally likely.
+    if (r >= 0x1_0000_0000 - n) {
+      const limit = 0x1_0000_0000 - (0x1_0000_0000 % n);
+      while (r >= limit) r = next();
+    }
+    return r - n * Math.floor(r / n); // r % n, but faster
   };
 }

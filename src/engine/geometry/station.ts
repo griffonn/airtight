@@ -136,6 +136,44 @@ export function placePiece(
   return done;
 }
 
+/**
+ * Takes the newest piece off again: copies from `before`, the state without it, all that placePiece may have changed.
+ * Much cheaper than copying a station when many places are tried.
+ */
+export function restoreStation(s: Int32Array, before: Int32Array, base: number, table: Orientations): void {
+  const piece = s[base + COUNT]! - 1;
+  const record = pieceShape(s, base, piece) * 8 + pieceOrientation(s, base, piece);
+  const x = pieceX(s, base, piece);
+  const y = pieceY(s, base, piece);
+  for (let word = 0; word < 2; word++) {
+    for (let set = touchingPieces(s, base, piece, word); set !== 0; set &= set - 1) {
+      const other = 32 * word + lowestBit(set);
+      s[base + UNMET + other] = before[base + UNMET + other]!;
+      restorePair(s, before, base + LINKS + 2 * other);
+      restorePair(s, before, base + TOUCH + 2 * other);
+    }
+  }
+  s[base + PIECE + piece] = s[base + UNMET + piece] = 0;
+  restorePair(s, before, base + LINKS + 2 * piece);
+  restorePair(s, before, base + TOUCH + 2 * piece);
+  for (let i = record * MAX_CELLS, end = i + table.cellCount[record]!; i < end; i++) {
+    const word = base + PIECE_AT + ((((y + table.cellY[i]!) & 31) << 5 | ((x + table.cellX[i]!) & 31)) >> 2);
+    s[word] = before[word]!;
+  }
+  for (let r = -1; r <= table.height[record]!; r++) {
+    const row = base + ((y + r) & 31);
+    s[row + OCCUPIED] = before[row + OCCUPIED]!;
+    for (let side = 0; side < 4; side++) s[row + WANTED + side * 32] = before[row + WANTED + side * 32]!;
+  }
+  for (let i = 0; i < OCCUPIED; i++) s[base + i] = before[base + i]!;
+  for (let side = 0; side < 4; side++) s[base + WANTED_ROWS + side] = before[base + WANTED_ROWS + side]!;
+}
+
+function restorePair(s: Int32Array, before: Int32Array, at: number): void {
+  s[at] = before[at]!;
+  s[at + 1] = before[at + 1]!;
+}
+
 /** Distinct empty cells sharing an edge with a piece. */
 export function emptyNeighbourCells(s: Int32Array, base: number, table: Orientations, piece: number): number {
   const record = pieceShape(s, base, piece) * 8 + pieceOrientation(s, base, piece);

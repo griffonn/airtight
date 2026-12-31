@@ -40,7 +40,11 @@ export interface EstimateParts {
   sealWorth(chance: number, points: number, coins: number, rounds: number): number;
   /** All open hatches of a station; `sealable` is the sum of sealWorth in the order of the pieces. */
   hatchWorth(open: number, sealable: number, rounds: number): number;
-  progress(state: State, player: number, contract: number): number;
+  /**
+   * How far a contract has come. With `low` and `high`, only through the pieces in that set: the newest one and those it
+   * touches are enough if the progress before it is known, because progress never falls.
+   */
+  progress(state: State, player: number, contract: number, low?: number, high?: number): number;
   contractWorth(state: State, index: number, progress: number): number;
   /** One demanded type, given how many modules of it I have and the best rival has. */
   demandWorth(mine: number, rival: number, rounds: number): number;
@@ -138,7 +142,7 @@ export function createEstimate(rules: Rules, w: Weights): Estimate {
   }
 
   /** How far a contract has come, 0 to 1. Rough on purpose. */
-  function progress(s: State, player: number, contract: number): number {
+  function progress(s: State, player: number, contract: number, lowOnly = -1, highOnly = -1): number {
     const station = player + STATION;
     if (contract === Contract.HoldYourBreath) return s[player + AIRTIGHT_MODULES]! / 6;
     let types = 0;
@@ -157,16 +161,18 @@ export function createEstimate(rules: Rules, w: Weights): Estimate {
       modules += count;
       sameType = Math.max(sameType, Math.min(count, 1));
       if (contract !== Contract.Birds || pair || count < 2) continue;
-      for (let set = a; set !== 0; set &= set - 1) if (touchingPieces(s, station, lowestBit(set), 0) & a) pair = 1;
+      for (let set = a & lowOnly; set !== 0; set &= set - 1) if (touchingPieces(s, station, lowestBit(set), 0) & a) pair = 1;
     }
     if (contract === Contract.OneOfEach) return types / TYPES;
     if (contract === Contract.Birds) return (sameType + pair) / 3;
     if (contract === Contract.Circles) return Math.min(modules, 3) / 6;
     let most = 0;
-    for (let piece = 1, count = pieceCount(s, station); piece < count; piece++) {
-      if (!(((piece < 32 ? low : high) >>> (piece & 31)) & 1)) continue;
-      most = Math.max(most, popCount(touchingPieces(s, station, piece, 0) & low)
-        + popCount(touchingPieces(s, station, piece, 1) & high));
+    for (let word = 0; word < 2; word++) {
+      for (let set = word === 0 ? low & lowOnly : high & highOnly; set !== 0; set &= set - 1) {
+        const piece = 32 * word + lowestBit(set);
+        most = Math.max(most, popCount(touchingPieces(s, station, piece, 0) & low)
+          + popCount(touchingPieces(s, station, piece, 1) & high));
+      }
     }
     return Math.min(most, 4) / 4;
   }
