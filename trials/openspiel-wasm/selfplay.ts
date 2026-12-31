@@ -71,7 +71,8 @@ for (let deal = +first!; deal < +first! + +deals!; deal++) {
   const scores = engine.scores(state);
   const byPosition = <T>(f: (seat: number) => T) => Array.from({ length: players }, (_, p) => f((setup.startSeat + p) % players));
   console.log(JSON.stringify({
-    deal, rounds: view.round + 1, deckLeft: view.deckLeft, scores: byPosition((s) => scores[s]!),
+    deal, contracts: setup.contracts, contractPoints: byPosition((s) => view.players[s]!.contractPoints),
+    rounds: view.round + 1, deckLeft: view.deckLeft, scores: byPosition((s) => scores[s]!),
     coins: byPosition((s) => view.players[s]!.coins),
     modules: byPosition((s) => view.players[s]!.pieces.filter((p) => p.kind === 'module').length),
     airtight: byPosition((s) => view.players[s]!.pieces.filter((p) => p.airtight).length),

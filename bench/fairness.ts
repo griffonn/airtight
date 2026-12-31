@@ -2,7 +2,7 @@
  * Is the game fair? Bots play every seat, one game per deal (the mixed table: every rotation of its bots).
  *
  * node bench/fairness.ts [--players 2] [--bot balanced|oldest|deny|mixed|...] [--deals 3000] [--workers 2]
- *                        [--seed 20000000] [--out result.json]
+ *                        [--seed 20000000] [--config '{"tubeCost":3}'] [--out result.json]
  *
  * "Position" is the distance clockwise from the first start player, "order" the place in the turn order of a round.
  * Every figure is a ratio of sums over games; its standard error treats the deal as the unit, since the seats and turns
@@ -13,7 +13,7 @@ import { parseArgs } from 'node:util';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import {
   actionKind, ActionKind, actionPermutation, actionSlot, createEngine, createRandom, dealFromSeed, defaultConfig, Phase,
-  type Engine,
+  type Config, type Engine,
 } from '../src/engine/index.ts';
 import { ROUND, SLOTS } from '../src/engine/layout.ts';
 import { contextOf, see, type Context } from '../src/bots/bot.ts';
@@ -214,11 +214,12 @@ function subsets(size: number, from = 0): string[][] {
 interface Setup {
   players: 2 | 3 | 4;
   bot: string;
+  config: Partial<Config>;
 }
 
 if (!isMainThread) {
-  const { players, bot } = workerData as Setup;
-  const engine = createEngine(defaultConfig(players, MODULES));
+  const { players, bot, config } = workerData as Setup;
+  const engine = createEngine({ ...defaultConfig(players, MODULES), ...config });
   // A context of its own, so that the analysis keeps its own room-worth cache.
   const a: Analysis = {
     engine, context: { ...contextOf(engine) }, estimate: createEstimate(contextOf(engine).rules, weightsFor(players)),
@@ -246,15 +247,17 @@ async function main(): Promise<void> {
       deals: { type: 'string', default: '3000' },
       workers: { type: 'string', default: '2' },
       seed: { type: 'string', default: '20000000' },
+      config: { type: 'string', default: '{}' },
       out: { type: 'string' },
     },
   });
   const players = Number(values.players) as 2 | 3 | 4;
   const deals = Number(values.deals);
+  const config = JSON.parse(values.config) as Partial<Config>;
   const results = new Array<Sums>(deals);
   let next = 0;
   await Promise.all(Array.from({ length: Number(values.workers) }, () => new Promise<void>((resolve, reject) => {
-    const worker = new Worker(new URL(import.meta.url), { workerData: { players, bot: values.bot } satisfies Setup });
+    const worker = new Worker(new URL(import.meta.url), { workerData: { players, bot: values.bot, config } satisfies Setup });
     let at = 0;
     const give = () => {
       if (next >= deals) return void worker.terminate().then(() => resolve());
@@ -282,7 +285,7 @@ async function main(): Promise<void> {
     for (const r of results) squares += ((r[key]?.[0] ?? 0) - ratio * (r[key]?.[1] ?? 0)) ** 2;
     figures[key] = [ratio, Math.sqrt((squares * deals) / (deals - 1)) / count];
   }
-  console.log(`${players} players, ${values.bot}, ${deals} deals from ${values.seed}`);
+  console.log(`${players} players, ${values.bot}, ${deals} deals from ${values.seed}, config ${values.config}`);
   for (const [key, [m, e]] of Object.entries(figures)) console.log(`${key.padEnd(36)} ${m.toFixed(3)} ±${e.toFixed(3)}`);
-  if (values.out) writeFileSync(values.out, JSON.stringify({ players, bot: values.bot, deals, figures }));
+  if (values.out) writeFileSync(values.out, JSON.stringify({ players, bot: values.bot, config, deals, figures }));
 }
