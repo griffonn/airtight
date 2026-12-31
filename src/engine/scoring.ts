@@ -37,20 +37,23 @@ function neighbourPoints(rules: Rules, s: Int32Array, player: number, piece: num
   return sign * rules.config.neighbourPoints * touching;
 }
 
-/** What quarters and gardens score if they are airtight. */
-function airtightPoints(rules: Rules, s: Int32Array, station: number, piece: number, type: number): number {
-  if ((type !== ModuleType.Quarters && type !== ModuleType.Garden) || unmetHatches(s, station, piece) !== 0) return 0;
-  return Math.min(4, type === ModuleType.Garden
-    ? emptyNeighbourCells(s, station, rules.orientations, piece)
-    : popCount(touchingPieces(s, station, piece, 0)) + popCount(touchingPieces(s, station, piece, 1)));
+/** What the airtight bonus of quarters and gardens counts: neighbours, or empty cells next to it. 0 for other types. */
+export function countAround(rules: Rules, s: Int32Array, station: number, piece: number, type: number): number {
+  if (type === ModuleType.Garden) return emptyNeighbourCells(s, station, rules.orientations, piece);
+  if (type !== ModuleType.Quarters) return 0;
+  return popCount(touchingPieces(s, station, piece, 0)) + popCount(touchingPieces(s, station, piece, 1));
 }
+
+export const airtightPoints = (unmet: number, around: number) => (unmet === 0 ? Math.min(4, around) : 0);
 
 /** All that one piece scores: it can change only when another piece touches it. */
 export function scorePiece(rules: Rules, s: Int32Array, player: number, piece: number): number {
-  const module = moduleOfShape(pieceShape(s, player + STATION, piece));
+  const station = player + STATION;
+  const module = moduleOfShape(pieceShape(s, station, piece));
   if (module < 0) return 0;
+  const around = countAround(rules, s, station, piece, rules.moduleType[module]!);
   return rules.modulePoints[module]! + neighbourPoints(rules, s, player, piece, module)
-    + airtightPoints(rules, s, player + STATION, piece, rules.moduleType[module]!);
+    + airtightPoints(unmetHatches(s, station, piece), around);
 }
 
 export function scoreStation(rules: Rules, s: Int32Array, seat: number, out: Int32Array): void {
@@ -66,8 +69,9 @@ export function scoreStation(rules: Rules, s: Int32Array, seat: number, out: Int
     printed += rules.modulePoints[module]!;
     neighbours += neighbourPoints(rules, s, player, piece, module);
     const type = rules.moduleType[module]!;
-    if (type === ModuleType.Quarters) quarters += airtightPoints(rules, s, station, piece, type);
-    else if (type === ModuleType.Garden) gardens += airtightPoints(rules, s, station, piece, type);
+    const points = airtightPoints(unmetHatches(s, station, piece), countAround(rules, s, station, piece, type));
+    if (type === ModuleType.Quarters) quarters += points;
+    else gardens += points; // 0 for the other types
   }
   let contracts = 0;
   for (let i = 0; i < CONTRACTS_IN_PLAY; i++) contracts += s[player + CONTRACT_POINTS + i]!;

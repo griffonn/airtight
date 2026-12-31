@@ -38,7 +38,7 @@ export const unmetHatches = (s: Int32Array, base: number, piece: number) => s[ba
 export const linkedPieces = (s: Int32Array, base: number, piece: number, word: number) => s[base + LINKS + 2 * piece + word]!;
 export const touchingPieces = (s: Int32Array, base: number, piece: number, word: number) => s[base + TOUCH + 2 * piece + word]!;
 
-function pieceAt(s: Int32Array, base: number, x: number, y: number): number {
+export function pieceAt(s: Int32Array, base: number, x: number, y: number): number {
   const cell = (y << 5) | x;
   return (s[base + PIECE_AT + (cell >> 2)]! >>> ((cell & 3) << 3)) & 255;
 }
@@ -134,44 +134,6 @@ export function placePiece(
   grow(s, base + MIN_X, ox, ox + table.width[record]! - 1);
   grow(s, base + MIN_Y, oy, oy + height - 1);
   return done;
-}
-
-/**
- * Takes the newest piece off again: copies from `before`, the state without it, all that placePiece may have changed.
- * Much cheaper than copying a station when many places are tried.
- */
-export function restoreStation(s: Int32Array, before: Int32Array, base: number, table: Orientations): void {
-  const piece = s[base + COUNT]! - 1;
-  const record = pieceShape(s, base, piece) * 8 + pieceOrientation(s, base, piece);
-  const x = pieceX(s, base, piece);
-  const y = pieceY(s, base, piece);
-  for (let word = 0; word < 2; word++) {
-    for (let set = touchingPieces(s, base, piece, word); set !== 0; set &= set - 1) {
-      const other = 32 * word + lowestBit(set);
-      s[base + UNMET + other] = before[base + UNMET + other]!;
-      restorePair(s, before, base + LINKS + 2 * other);
-      restorePair(s, before, base + TOUCH + 2 * other);
-    }
-  }
-  s[base + PIECE + piece] = s[base + UNMET + piece] = 0;
-  restorePair(s, before, base + LINKS + 2 * piece);
-  restorePair(s, before, base + TOUCH + 2 * piece);
-  for (let i = record * MAX_CELLS, end = i + table.cellCount[record]!; i < end; i++) {
-    const word = base + PIECE_AT + ((((y + table.cellY[i]!) & 31) << 5 | ((x + table.cellX[i]!) & 31)) >> 2);
-    s[word] = before[word]!;
-  }
-  for (let r = -1; r <= table.height[record]!; r++) {
-    const row = base + ((y + r) & 31);
-    s[row + OCCUPIED] = before[row + OCCUPIED]!;
-    for (let side = 0; side < 4; side++) s[row + WANTED + side * 32] = before[row + WANTED + side * 32]!;
-  }
-  for (let i = 0; i < OCCUPIED; i++) s[base + i] = before[base + i]!;
-  for (let side = 0; side < 4; side++) s[base + WANTED_ROWS + side] = before[base + WANTED_ROWS + side]!;
-}
-
-function restorePair(s: Int32Array, before: Int32Array, at: number): void {
-  s[at] = before[at]!;
-  s[at + 1] = before[at + 1]!;
 }
 
 /** Distinct empty cells sharing an edge with a piece. */

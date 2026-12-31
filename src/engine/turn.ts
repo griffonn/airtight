@@ -110,6 +110,14 @@ export function isLegalTurn(rules: Rules, s: Int32Array, action: Action): boolea
   return ((legalColumns(s, station, table, record, y, window) >>> actionX(action)) & 1) === 1;
 }
 
+/** A piece of this shape has just become airtight. */
+export function seal(rules: Rules, s: Int32Array, player: number, shape: number): void {
+  const module = moduleOfShape(shape);
+  if (module < 0) return;
+  s[player + AIRTIGHT_MODULES]!++;
+  AIRTIGHT_BONUS[rules.moduleType[module] as ModuleType](rules, s, player, rules.orientations.hatchCount[shape * 8]!);
+}
+
 /** Places a piece of a player and resolves it: airtight bonuses, then contracts. */
 export function place(rules: Rules, s: Int32Array, player: number, shape: number, action: Action): void {
   const station = player + STATION;
@@ -123,14 +131,7 @@ export function place(rules: Rules, s: Int32Array, player: number, shape: number
 
   const module = moduleOfShape(shape);
   if (module >= 0) s[player + OF_TYPE + 2 * rules.moduleType[module]! + (newest >> 5)]! |= 1 << (newest & 31);
-  for (let i = 0; i < sealed; i++) {
-    const sealedShape = pieceShape(s, station, rules.sealed[i]!);
-    const sealedModule = moduleOfShape(sealedShape);
-    if (sealedModule < 0) continue;
-    s[player + AIRTIGHT_MODULES]!++;
-    const bonus = AIRTIGHT_BONUS[rules.moduleType[sealedModule] as ModuleType];
-    bonus(rules, s, player, table.hatchCount[sealedShape * 8]!);
-  }
+  for (let i = 0; i < sealed; i++) seal(rules, s, player, pieceShape(s, station, rules.sealed[i]!));
   checkContracts(rules, s, player, newest);
 }
 

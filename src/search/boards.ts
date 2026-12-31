@@ -8,16 +8,17 @@
  */
 import { Open, type Estimate } from '../bots/estimate.ts';
 import { popCount } from '../engine/geometry/bits.ts';
-import { blockedHatches, MAX_PIECES, pieceCount, restoreStation, touchingPieces } from '../engine/geometry/station.ts';
+import { blockedHatches, MAX_PIECES, pieceCount } from '../engine/geometry/station.ts';
 import { ActionKind, actionSlot, type Action, type State } from '../engine/index.ts';
 import {
-  ACTIONS_LEFT, COMPLETED, CONTRACT, CONTRACT_TAKEN, CONTRACTS_IN_PLAY, DEMAND, DEMANDED, OF_TYPE, PLAYER_SIZE, playerAt, REACTOR_USED,
+  COMPLETED, CONTRACT, CONTRACT_TAKEN, CONTRACTS_IN_PLAY, DEMAND, DEMANDED, OF_TYPE, PLAYER_SIZE, playerAt, REACTOR_USED,
   SEAT, SHELF, STATION, type Rules,
 } from '../engine/layout.ts';
 import { MODULE_SHAPES, moduleOfShape, TUBE_SHAPES } from '../engine/pieces.ts';
 import { findPlacements, listPlacements } from '../engine/placements.ts';
 import { scorePiece } from '../engine/scoring.ts';
 import { applyTurnAction, place } from '../engine/turn.ts';
+import { createProbe } from './probe.ts';
 import { roomFor } from './room.ts';
 
 /**
@@ -86,7 +87,6 @@ export function createBoards(
 
   let piecesUsed = 0;
   let pieces = new Float64Array(PARTS);
-  let pieceScores = new Int32Array(1);
   /** n, then per place the action and the board it leads to, or -1. */
   let spots = new Int32Array(1 << 12);
   let spotsUsed = 1;
@@ -99,6 +99,7 @@ export function createBoards(
   const before = new Int32Array(mine + PLAYER_SIZE);
   const after = new Int32Array(mine + PLAYER_SIZE);
   const paid = new Int32Array(compact.stateSize);
+  const probe = createProbe(rules, estimate, mine, before.length);
   const legal = new Int32Array(8 * 8 * 32 * 32);
   const one = new Float64Array(PARTS);
   const topAction = new Int32Array(Math.max(keep.modules, keep.tubes));
@@ -140,14 +141,12 @@ export function createBoards(
     const at = piecesUsed;
     piecesUsed += n;
     pieces = roomFor(pieces, piecesUsed * PARTS);
-    pieceScores = roomFor(pieceScores, piecesUsed);
     points[board] = 0 - blockedHatches(full, station);
     open[board] = 0;
     for (let piece = 0; piece < n; piece++) {
-      pieceScores[at + piece] = scorePiece(rules, full, player, piece);
       parts.openPiece(full, player, piece, one);
       for (let i = 0; i < PARTS; i++) pieces[(at + piece) * PARTS + i] = one[i]!;
-      points[board]! += pieceScores[at + piece]!;
+      points[board]! += scorePiece(rules, full, player, piece);
       open[board]! += one[Open.Hatches]!;
     }
     pieceCounts[board] = n;
@@ -193,17 +192,18 @@ export function createBoards(
     }
   }
 
-  /** What the demands are worth to `seat` if it had `board`. */
-  function demandOf(s: State, seat: number, board: number, stage: number): number {
+  /** What the demands are worth to `seat` if it had `board` and one more module of the type `more`. */
+  function demandAfter(s: State, seat: number, board: number, more: number, stage: number): number {
     let worth = 0;
     for (let i = 0; i < DEMANDED; i++) {
       let rival = 0;
       for (let other = 0; other < players; other++) {
         if (other === seat) continue;
-        const has = demanded[s[playerAt(compact, other) + BOARD]! * DEMANDED + i]!;
-        if (has > rival) rival = has;
+        const theirs = demanded[s[playerAt(compact, other) + BOARD]! * DEMANDED + i]!;
+        if (theirs > rival) rival = theirs;
       }
-      worth += demandWorth[(stage * COUNTS + demanded[board * DEMANDED + i]!) * COUNTS + rival]!;
+      const has = demanded[board * DEMANDED + i]! + (s[DEMAND + i] === more ? 1 : 0);
+      worth += demandWorth[(stage * COUNTS + has) * COUNTS + rival]!;
     }
     return worth;
   }
@@ -218,63 +218,8 @@ export function createBoards(
       if (hatchStage[board] !== stage) findHatches(board, stage);
       if (contractsTaken[board] !== taken) findContracts(s, player, board, taken);
       out[seat] = parts.total(
-        s, player, seat, stage, points[board]!, demandOf(s, seat, board, stage), hatches[board]!, contracts[board]!);
+        s, player, seat, stage, points[board]!, demandAfter(s, seat, board, -1, stage), hatches[board]!, contracts[board]!);
     }
-  }
-
-  /**
-   * The estimate of `after`, which is `before` (with `board`) and one more piece. Only that piece and those it touches
-   * are looked at. The result is exactly that of the full estimate: sums run in the same order.
-   */
-  function valueAfter(board: number, seat: number, stage: number, demand: number): number {
-    const station = mine + STATION;
-    const old = piecesAt[board]!;
-    const newest = pieceCounts[board]!;
-    const low = touchingPieces(after, station, newest, 0) | (newest < 32 ? 1 << newest : 0);
-    const high = touchingPieces(after, station, newest, 1) | (newest < 32 ? 0 : 1 << (newest - 32));
-    let score = points[board]! + blockedHatches(before, station) - blockedHatches(after, station);
-    let hatchCount = open[board]!;
-    let sealable = 0;
-    for (let piece = 0; piece <= newest; piece++) {
-      const at = old + piece;
-      let chance: number;
-      let gain: number;
-      let coins: number;
-      if (((piece < 32 ? low : high) >>> (piece & 31)) & 1) {
-        parts.openPiece(after, mine, piece, one);
-        score += scorePiece(rules, after, mine, piece);
-        hatchCount += one[Open.Hatches]!;
-        if (piece < newest) {
-          score -= pieceScores[at]!;
-          hatchCount -= pieces[at * PARTS + Open.Hatches]!;
-        }
-        chance = one[Open.Chance]!;
-        gain = one[Open.Points]!;
-        coins = one[Open.Coins]!;
-      } else {
-        chance = pieces[at * PARTS + Open.Chance]!;
-        gain = pieces[at * PARTS + Open.Points]!;
-        coins = pieces[at * PARTS + Open.Coins]!;
-      }
-      if (chance > 0) sealable += parts.sealWorth(chance, gain, coins, stage);
-    }
-    let contracted = 0;
-    for (let i = 0; i < CONTRACTS_IN_PLAY; i++) {
-      if ((after[mine + COMPLETED]! >>> i) & 1) continue;
-      const done = Math.max(progress[board * CONTRACTS_IN_PLAY + i]!, parts.progress(after, mine, after[CONTRACT + i]!, low, high));
-      contracted += parts.contractWorth(after, i, done);
-    }
-    return parts.total(
-      after, mine, seat, stage, score, demand, parts.hatchWorth(hatchCount, sealable, stage), contracted);
-  }
-
-  /** Makes `after` equal to `before` again after one placement. */
-  function takeBack(): void {
-    restoreStation(after, before, mine + STATION, rules.orientations);
-    for (let i = 0; i < STATION; i++) after[mine + i] = before[mine + i]!;
-    for (let i = 0; i < CONTRACTS_IN_PLAY; i++) after[CONTRACT_TAKEN + i] = before[CONTRACT_TAKEN + i]!;
-    after[ACTIONS_LEFT] = before[ACTIONS_LEFT]!;
-    after[REACTOR_USED] = before[REACTOR_USED]!;
   }
 
   /** Keeps the `count` best of the places offered, the first of equals first. */
@@ -301,7 +246,6 @@ export function createBoards(
     paid.set(s);
     applyTurnAction(compact, paid, tube ? ActionKind.Tube : ActionKind.Buy | (slot << 3), nowhere);
     expand(paid, player, board);
-    const stage = parts.stage(before);
     let n = 0;
     if (pieceCount(before, mine + STATION) < MAX_PIECES) {
       if (!tube) before[SHELF + slot] = s[SHELF + slot]!;
@@ -309,23 +253,17 @@ export function createBoards(
       if (!tube) before[SHELF + slot] = -1;
       n = listPlacements(legal, 0);
     }
-    // The type counts after the piece are the same for all places too.
-    const trial = addBoard();
-    let demand = 0;
     let kept = 0;
-    after.set(before);
-    for (let i = 0; i < n; i++) {
-      const action = legal[i]!;
-      place(rules, after, mine, tube ? TUBE_SHAPES + actionSlot(action) : MODULE_SHAPES + s[SHELF + slot]!, action);
-      if (i === 0) {
-        countDemanded(after, mine, trial);
-        demand = demandOf(s, seat, trial, stage);
+    if (n > 0) {
+      const demand = demandAfter(s, seat, board, tube ? -1 : rules.moduleType[s[SHELF + slot]!]!, parts.stage(before));
+      probe.aim(before, seat);
+      for (let i = 0; i < n; i++) {
+        const action = legal[i]!;
+        const shape = tube ? TUBE_SHAPES + actionSlot(action) : MODULE_SHAPES + s[SHELF + slot]!;
+        const worth = probe.worth(shape, action, demand);
+        kept = offer(tube ? action : action & ~SLOT_BITS, worth, kept, tube ? keep.tubes : keep.modules);
       }
-      const worth = valueAfter(board, seat, stage, demand);
-      kept = offer(tube ? action : action & ~SLOT_BITS, worth, kept, tube ? keep.tubes : keep.modules);
-      takeBack();
     }
-    boards--;
     return addList(kept);
   }
 
