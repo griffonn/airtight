@@ -110,7 +110,7 @@ Our bots, with bought and free tubes, measure 85% ([11](11-tube-price-and-action
 
 ## 7. Our deck side by side
 
-| Per module (measured; B as in `deck.md`) | Quarters | Garden | Tank | Engine | Reactor |
+| Per module (measured; B as in the `deck.md` of the first deck) | Quarters | Garden | Tank | Engine | Reactor |
 |---|---|---|---|---|---|
 | Hatches / cells | 2.3 / 5.5 | 2.2 / 5.4 | 1.4 / 3.8 | 2.75 / 4.4 | 2.3 / 3.8 |
 | Printed (range) | 5.8 (4–8) | 6.3 (4–9) | 6.8 (5–9) | 6.2 (4–8) | 4.1 (3–5) |

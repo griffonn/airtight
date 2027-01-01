@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { check, rejection } from '../bench/deck-checks.ts';
 import { estimateWorth, flagged } from '../bench/worth.ts';
-import { MODULES } from '../src/deck/modules.ts';
+import { MODULES } from '../src/deck/station/index.ts';
 import { createRandom } from '../src/engine/index.ts';
 
 describe('static deck checks', () => {
-  it('accept the current deck, which has no duplicates', () => {
+  it('accept the current deck, where only rooms of different types look the same', () => {
     for (const players of [2, 3, 4] as const) expect(rejection(MODULES, players)).toBeNull();
-    expect(check(MODULES).duplicates).toEqual([]);
-    expect(check(MODULES).ambiguousWithHatchCells).toEqual([]);
+    const typeOf = new Map(MODULES.map((m) => [m.name, m.type]));
+    for (const names of check(MODULES).duplicates) expect(new Set(names.map((n) => typeOf.get(n))).size).toBe(names.length);
   });
 
   it('find a turned, mirrored copy and a shape shared by types', () => {

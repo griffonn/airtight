@@ -6,7 +6,7 @@ import {
 import { createBot, type Bot } from '../src/bots/index.ts';
 import { playGame } from '../src/bots/match.ts';
 import { actionOfTags } from '../src/bots/tags/policy.ts';
-import { MODULES } from '../src/deck/modules.ts';
+import { MODULES } from '../src/deck/station/index.ts';
 
 const NAMES = ['balanced', 'random', 'deny', 'cheap', 'oldest', 'onestep'];
 const EXPLOITERS = ['oldest', 'deny', 'cheap', 'random', 'balanced'].map((name) => `exploit-${name}`);

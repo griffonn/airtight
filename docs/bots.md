@@ -68,6 +68,6 @@ Weights were tuned with `balanced` only, so other policies play turns with the s
     node bench/deck.ts --compare a.json b.json
     node bench/tune.ts --players 2 --deck my-deck.ts --state my.json   # repeat, then: deck.ts ... --weights my.json
 
-The file exports `MODULES`, like `src/deck/modules.ts`. Stored weights were tuned on the current deck, so tune before
+The file exports `MODULES`, like `src/deck/station/index.ts`. Stored weights were tuned on the current deck, so tune before
 judging a very different one. **Worth** is what a card adds to its owner's score against the table, before its price
 (`bench/worth.ts` says what it can't tell). The search trial takes `AIRTIGHT_DECK=my-deck.ts`.

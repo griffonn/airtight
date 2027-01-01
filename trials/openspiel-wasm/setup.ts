@@ -1,5 +1,5 @@
 import { pathToFileURL } from 'node:url';
-import { MODULES } from '../../src/deck/modules.ts';
+import { MODULES } from '../../src/deck/station/index.ts';
 import { createEngine, defaultConfig, type Config } from '../../src/engine/index.ts';
 import { loadDeck } from '../../bench/files.ts';
 import { createSearch } from './search.ts';

@@ -4,7 +4,7 @@ import {
   defaultConfig, END_TURN, ModuleType, Phase, SCAVENGE, Side, tagsAction, tubeAction, TubeShape,
   type Action, type Config, type Deal, type Engine, type ModuleDef, type PricingRule, type State,
 } from '../src/engine/index.ts';
-import { MODULES } from '../src/deck/modules.ts';
+import { MODULES } from '../src/deck/station/index.ts';
 
 const { Quarters, Garden, Tank, Engine: EngineType, Reactor } = ModuleType;
 const SIDES: Record<string, Side> = { N: Side.N, E: Side.E, S: Side.S, W: Side.W };
@@ -149,8 +149,8 @@ describe('config', () => {
     expect(bad({ mode: 'auction' })).toThrow(/does not match the pricing rule/);
     expect(bad({ deckPerPlayer: 0 })).toThrow(/deckPerPlayer/);
     expect(bad({ startCoins: -1 })).toThrow(/startCoins/);
-    expect(bad({ modules: MODULES.slice(0, 40) })).toThrow(/reactor/);
-    expect(bad({ deckPerPlayer: 30 })).toThrow(/needs 13/);
+    expect(bad({ modules: MODULES.filter((m) => m.type !== Reactor) })).toThrow(/reactor/);
+    expect(bad({ deckPerPlayer: 40 })).toThrow(/needs 17/);
     expect(withModule(mod(Tank, ['######', '######', '######', '######', '#'], '00W'))).toThrow(/2 to 24 cells/);
     expect(withModule(mod(Tank, ['#######'], '00W'))).toThrow(/4x6/);
     expect(withModule(mod(Tank, ['#####', '#', '#', '#', '#'], '00W'))).toThrow(/4x6/);

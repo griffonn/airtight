@@ -1,5 +1,5 @@
 /** Seeded generators of module sets, configs, deals, and an action picker that hunts for rare states. */
-import { MODULES } from '../../src/deck/modules.ts';
+import { MODULES } from '../../src/deck/station/index.ts';
 import { defaultConfig } from '../../src/engine/config.ts';
 import {
   ActionKind, Phase, type Action, type Config, type Contract, type Deal, type ModuleDef, type ModuleType, type Side,

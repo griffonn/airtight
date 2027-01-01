@@ -9,7 +9,7 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { MODULES } from '../src/deck/modules.ts';
+import { MODULES } from '../src/deck/station/index.ts';
 import {
   ActionKind, Phase,
   type Action, type Config, type CreateEngine, type Deal, type DealFromSeed, type Engine, type GameView, type State,

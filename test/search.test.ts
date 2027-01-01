@@ -3,8 +3,7 @@ import { createBot } from '../src/bots/index.ts';
 import { contextOf } from '../src/bots/bot.ts';
 import { createEstimate } from '../src/bots/estimate.ts';
 import { weightsFor } from '../src/bots/weights.ts';
-import { MODULES } from '../src/deck/modules.ts';
-import { MODULES as STATION_DECK } from '../src/deck/station/index.ts';
+import { MODULES } from '../src/deck/station/index.ts';
 import {
   actionKind, ActionKind, actionSlot, createEngine, createRandom, dealFromSeed, defaultConfig, END_TURN, Phase,
   type Engine, type ModuleDef, type ModuleType, type State,
@@ -81,7 +80,7 @@ describe('the tree', () => {
 describe('the compact game', () => {
   for (const players of [2, 3, 4]) {
     it(`gives the same search as the plain one for ${players} players`, () => {
-      const engine = engineFor(players, players === 3 ? MODULES : STATION_DECK);
+      const engine = engineFor(players);
       const guide = createGuide(engine, {
         simulations: 0, c: C, draw: 0, keep: 2, tubes: 3, tags: 'all', rootTags: 'all', leaf: 'round', rounds: 1, finish: true,
         scale: 15,
@@ -103,7 +102,7 @@ describe('the compact game', () => {
   }
 
   it('scores piece by piece what the engine scores for the station', () => {
-    const engine = engineFor(4, STATION_DECK);
+    const engine = engineFor(4);
     const { rules } = contextOf(engine);
     const out = new Int32Array(PARTS);
     for (const state of positions(engine, 50_180_000, 3)) {
@@ -118,7 +117,7 @@ describe('the compact game', () => {
   });
 
   it('values placements exactly as the estimate does once they are made', () => {
-    for (const [players, modules] of [[2, MODULES], [4, MODULES], [2, EXHAUSTS], [3, EXHAUSTS], [2, STATION_DECK], [4, STATION_DECK], [2, LINKS], [3, LINKS]] as const) {
+    for (const [players, modules] of [[2, MODULES], [3, MODULES], [4, MODULES], [2, EXHAUSTS], [3, EXHAUSTS], [2, LINKS], [3, LINKS]] as const) {
       const engine = engineFor(players, modules);
       const { rules } = contextOf(engine);
       const estimate = createEstimate(rules, weightsFor(players));
