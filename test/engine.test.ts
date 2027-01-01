@@ -96,6 +96,15 @@ class Table {
   scavengeAndEnd(): this {
     return this.do(SCAVENGE, END_TURN);
   }
+  /** Ends seat 0's turn and passes everyone's turns until seat 0 is to act again. */
+  nextTurn(): this {
+    this.do(END_TURN);
+    while (this.view.phase === Phase.Tags || this.view.seat !== 0) {
+      if (this.view.phase === Phase.Tags) this.tag();
+      else this.scavengeAndEnd();
+    }
+    return this;
+  }
 }
 
 // The hub covers (15,15)-(16,16). A two-cell module at these places meets one of its hatches.
@@ -264,7 +273,7 @@ describe('turn order', () => {
   it('does not count tubes', () => {
     const t = game([]).tag();
     const tube = t.legal().find((a) => actionKind(a) === ActionKind.Tube)!;
-    t.do(tube).scavengeAndEnd().buyFirst(0).do(END_TURN);
+    t.do(tube, END_TURN).buyFirst(0).do(END_TURN);
     expect(t.view.order).toEqual([0, 1]);
   });
 
@@ -373,9 +382,7 @@ describe('placement', () => {
           if (t.view.phase === Phase.Tags) t.tag();
           else t.scavengeAndEnd();
         }
-        t.do(action);
-        if (actionKind(action) === ActionKind.Tube) t.do(SCAVENGE);
-        t.do(END_TURN);
+        t.do(action, END_TURN);
       };
       steps.forEach(turn);
       while (t.view.phase === Phase.Tags || t.view.seat !== 0) {
@@ -424,8 +431,6 @@ describe('tubes', () => {
     expect(t.player(0).coins).toBe(8);
     expect(t.view.tubeBought).toBe(true);
     expect(t.engine.isLegal(t.state, crossingEast)).toBe(false);
-    t.do(SCAVENGE);
-    expect(t.engine.isLegal(t.state, crossingEast)).toBe(false);
     t.do(END_TURN);
     expect(t.view.tubeBought).toBe(false);
   });
@@ -437,13 +442,16 @@ describe('tubes', () => {
     t.do(tubeAction(TubeShape.Crossing, 0, 16, 14));
     expect(t.player(0)).toMatchObject({ freeTubes: 0, coins: 2 });
     expect(t.view.tubeBought).toBe(false);
+    expect(t.engine.isLegal(t.state, crossingEast)).toBe(false); // the room took the action
+    t.do(END_TURN).scavengeAndEnd().tag();
+    if (t.view.seat !== 0) t.scavengeAndEnd();
     t.do(crossingEast);
     expect(t.player(0).coins).toBe(0);
   });
 
-  it('take the action when the config says so, unless they are free', () => {
+  it('take the action by default, unless they are free', () => {
     const tank = mod(Tank, ['##'], '10E');
-    const t = game([tank], { config: { tubeTakesAction: true } }).tag();
+    const t = game([tank]).tag();
     const other = t.view.seat;
     t.do(crossingWest);
     expect(t.view).toMatchObject({ actionsLeft: 0, mayEndTurn: true, tubeBought: true });
@@ -504,21 +512,25 @@ describe('airtight modules', () => {
   const reactor = mod(Reactor, ['##'], '10E 00W');
   const cap = tubeAction(TubeShape.Crossing, 0, 12, 15);
 
-  it('give the extra action when a tube completes them after the action', () => {
-    const t = game([reactor]).tag().do(buy(0, WEST));
+  it('give the extra action when a free tube completes them after the action', () => {
+    const tank = mod(Tank, ['##'], '00N'); // airtight at once on the south hatch: a free tube
+    const t = game([tank, reactor]).tag().do(buy(0, SOUTH), END_TURN).scavengeAndEnd().tag();
+    if (t.view.seat !== 0) t.scavengeAndEnd();
+    t.do(buy(1, WEST));
     expect(t.view.actionsLeft).toBe(0);
     t.do(cap);
-    expect(t.view).toMatchObject({ actionsLeft: 1, mayEndTurn: true });
+    expect(t.view).toMatchObject({ actionsLeft: 1, mayEndTurn: true, tubeBought: false });
     t.do(SCAVENGE, END_TURN);
   });
 
-  it('give the extra action when a tube completes them before the action', () => {
+  it('give the action back when a bought tube completes them, but allow no second bought tube', () => {
     const t = game([reactor]).tag().do(buy(0, WEST), END_TURN).buyFirst(1).do(END_TURN).tag();
     if (t.view.seat !== 0) t.scavengeAndEnd();
     t.do(cap);
-    expect(t.view).toMatchObject({ actionsLeft: 2, mayEndTurn: false });
+    expect(t.view).toMatchObject({ actionsLeft: 1, mayEndTurn: true, tubeBought: true });
+    expect(t.engine.isLegal(t.state, tubeAction(TubeShape.Crossing, 0, 17, 16))).toBe(false);
     t.do(SCAVENGE);
-    expect(t.view).toMatchObject({ actionsLeft: 1, mayEndTurn: true });
+    expect(t.view.actionsLeft).toBe(0);
   });
 });
 
@@ -547,7 +559,8 @@ describe('contracts', () => {
     const t = game(loop(Tank, Tank, Tank), { ...rich, deal: { contracts: [Contract.Circles, Contract.OneOfEach, Contract.GroupHug] } });
     t.tag().do(buy(0, WEST), END_TURN).scavengeAndEnd().tag();
     if (t.view.seat !== 0) t.scavengeAndEnd();
-    t.do(buy(1, SOUTH), tubeAction(TubeShape.Crossing, 0, 14, 17));
+    t.do(buy(1, SOUTH)).nextTurn();
+    t.do(tubeAction(TubeShape.Crossing, 0, 14, 17));
     expect(t.player(0).pieces.length).toBe(4);
     expect(points(t)).toEqual([0, 0, 0]);
   });
@@ -616,11 +629,10 @@ describe('final score', () => {
 
   it('takes a point for an old hatch that gets covered without an answer', () => {
     const cards = [mod(Tank, ['##'], '10E 00N 00W'), mod(Tank, ['##'], '00S')];
-    const t = game(cards, { config: { startCoins: 100 } }).tag().do(buy(0, WEST), tubeAction(TubeShape.Crossing, 0, 12, 15));
+    const t = game(cards, { config: { startCoins: 100 } }).tag().do(buy(0, WEST)).nextTurn();
+    t.do(tubeAction(TubeShape.Crossing, 0, 12, 15));
     expect(t.engine.scores(t.state)[0]!.blocked).toBe(0);
-    t.do(END_TURN).scavengeAndEnd().tag();
-    if (t.view.seat !== 0) t.scavengeAndEnd();
-    t.do(buy(1, [12, 14]));
+    t.nextTurn().do(buy(1, [12, 14]));
     expect(t.engine.scores(t.state)[0]!.blocked).toBe(-1);
   });
 
@@ -669,15 +681,16 @@ describe('final score', () => {
     expect(t.player(0).tomatoes).toBe(1);
     for (let round = 0; round < 6; round++) {
       while (t.view.phase === Phase.Turn) {
-        if (round === 1 && t.view.seat === 0) t.do(buy(1, SOUTH), tubeAction(TubeShape.Crossing, 0, 17, 17), END_TURN);
+        if (round === 1 && t.view.seat === 0) t.do(buy(1, SOUTH), END_TURN);
+        else if (round === 2 && t.view.seat === 0) t.do(tubeAction(TubeShape.Crossing, 0, 17, 17), END_TURN);
         else if (t.view.mayEndTurn) t.do(END_TURN);
         else t.scavengeAndEnd();
       }
       tomatoes.push(t.player(0).tomatoes);
       t.tag();
     }
-    // The first garden stops at 2, the second starts a round later and stops at 3.
-    expect(tomatoes).toEqual([2, 4, 5, 5, 5, 5]);
+    // The first garden stops at 2; the second is sealed two rounds later and stops at 3.
+    expect(tomatoes).toEqual([2, 2, 4, 5, 5, 5]);
     expect(t.engine.scores(t.state)[0]!.gardens).toBe(5);
   });
 

@@ -133,10 +133,12 @@ describe('the compact game', () => {
           for (let i = 0, n = engine.legalActions(state, legal); i < n; i++) {
             const action = legal[i]!;
             const kind = actionKind(action);
-            // A tube paid for changes the coins only, so any purchase can be prepared by hand for tubes alone.
+            // A bought tube costs coins and the action, so it can be paid by hand.
             if (kind !== ActionKind.Tube || state[player + FREE_TUBES] !== 0) continue;
             const paid = state.slice(0, player + PLAYER_SIZE);
             paid[player + COINS]! -= engine.config.tubeCost;
+            paid[ACTIONS_LEFT]!--;
+            paid[ACTED] = 1;
             engine.copy(after, state);
             engine.apply(after, action);
             probe.aim(paid, seat);
