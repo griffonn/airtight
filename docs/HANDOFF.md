@@ -64,7 +64,7 @@ first; teaching them that is how to test stalling.
 
 **Make it a game** (none started; order is a suggestion)
 - Play the browser version and fix what feels wrong. Run it with `pnpm dev`; `pnpm build` writes static files to `dist/`.
-- Known gaps: a rival's new room isn't highlighted on their station; labels are tiny on large stations; the phone layout is
+- Known gaps: labels are tiny on large fitted stations (zoom in to read them); the phone layout is
   one long page; every turn needs End turn (kept so that Undo works).
 - Hard bot: in the browser it gets 1.5 s per move and 2 s for tags, less than in balance tests.
 - Room design in 3D (agreed to come later) and station view; simple shapes are already fixed.
