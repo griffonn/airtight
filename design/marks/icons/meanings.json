@@ -1,0 +1,14 @@
+{
+  "seal-hub": "Airtight quarters: points at the end for the distance to the hub.",
+  "seal-tomato": "Airtight garden: a tomato now and one more each round.",
+  "seal-corridor": "Airtight tank: one free corridor (\"tube\" in the rules).",
+  "seal-coins": "Airtight engine: coins.",
+  "seal-action": "Airtight reactor: one extra action.",
+  "link-plus1..3": "Points for each room of the shown types connected by hatches, directly or through corridors and the hub.",
+  "touch-plus1..3": "Points for each room of the shown types sharing a wall.",
+  "touch-minus1..2": "Points lost for each room of the shown types sharing a wall.",
+  "blocked-hatch": "Lose 1 point for each blocked hatch.",
+  "bounty": "Coins for buying a room that has been left on the shelf.",
+  "demand": "End-game points for having the most rooms of a demanded type.",
+  "contract": "Points for completing a public goal."
+}
