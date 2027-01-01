@@ -1,7 +1,7 @@
 # Handoff: where the game stands (2027-01-01)
 
 Airtight is a digital-only board game for 2 to 4 players: build a space station out of rooms. **The rules and the engine
-are well advanced. There is no playable game yet:** nothing on screen, and no person has played it.
+are well advanced. A first playable browser UI exists** (2027-01-01), with plain visuals. No person has played it yet.
 
 ## Readiness
 
@@ -12,9 +12,9 @@ are well advanced. There is no playable game yet:** nothing on screen, and no pe
 | Rules engine | Works, in TypeScript. Not compiled to WASM |
 | Computer players | Greedy and search (MCTS) bots, built for balance testing |
 | Balance | Measured by bots only; **not yet measured under the new turn order** |
-| Playable app | **Not started** |
+| Playable app | First version in `src/web/`: no server, everything runs in the browser. See below |
 | Art, 3D, animation, sound | **Not started** |
-| Online or local multiplayer | **Not started, not discussed** |
+| Multiplayer | Pass one device around, and bots (easy, normal, hard). Online: **not started** |
 
 ## The game in brief
 
@@ -25,6 +25,23 @@ are well advanced. There is no playable game yet:** nothing on screen, and no pe
 - A room with all hatches connected is sealed and pays a bonus by type: quarters (points for the distance to the hub),
   garden (tomatoes), tank (a free tube), engine (coins), reactor (an extra action).
 - Points come from rooms, neighbour icons, contracts, demanded types, bonuses and coins.
+
+## The browser UI
+
+Vanilla TypeScript and SVG, built with Vite, no framework. The engine runs in the page, bots in a web worker, and the
+saved game is in `localStorage`. `pnpm dev` runs it; `pnpm build` writes static files to `dist/` (serve them: opening
+`index.html` from disk does not work).
+
+| Part of `src/web/` | Does |
+|---|---|
+| `core/` | the contract (`types.ts`), the game controller (`game.ts`), bots, save, shared geometry and texts |
+| `board/` | the station: placing, previews, zoom, marks on what a rival placed on their last building turn |
+| `play/` | shelf, price tags, turn actions, pass-the-device screen |
+| `info/` | setup, players, contracts, log, rules screen, end scores |
+
+The controller is covered by `test/web/`. The screens were checked only by scripted play and screenshots.
+
+Working order from the owner: a playable interface with good UX first; **visuals later**.
 
 ## Turn order: built, not yet measured
 
@@ -58,30 +75,34 @@ first; teaching them that is how to test stalling.
 ## Open tasks
 
 **Finish the rules**
+- **Decided, not done:** a bought tube should take the turn's action (free tubes stay free). To be done in a separate
+  session. The engine already supports it (`tubeTakesAction`). It needs: the default, `rules/v1.md`, the UI's tube texts
+  and preview, a clear message for saved games that no longer replay, retuning and measuring. An earlier trial
+  (`research/11-tube-price-and-action.md`) found strong bots then almost stop buying tubes, and fewer rooms get sealed.
 - Retune and measure under the new turn order (above).
 - Small point changes to the outlying rooms.
 - Play with people: fun, clarity, game length, stalling, whether secret tagging every round drags.
 
-**Make it a game** (none started; order is a suggestion)
-- Decide how people play: one device passed around, online, against bots, or several of these.
-- A plain playable version in the browser, with greedy bots as opponents first (a terminal app was discussed and is
-  not recommended: hatches and links are hard to read in text, and the work would be redone). Not yet decided by the owner.
-  `bench/shapes.ts` already draws rooms as SVG. It should show: shelf, tagging, placing rooms (rotate, flip, legal spots), tubes, scores.
-  Show what the rules make hard to see: prices, who goes first, what is sealed, tomatoes per garden, exhaust cells.
-- Bots as opponents: difficulty levels, and check the search bot's speed in a browser.
+**Make it a game** (order is a suggestion)
+- Play the browser version and fix what feels wrong. Run it with `pnpm dev`; `pnpm build` writes static files to `dist/`.
+- Known gaps: labels are tiny on large fitted stations (zoom in to read them); the phone layout is
+  one long page; every turn needs End turn (kept so that Undo works).
+- Hard bot: in the browser it gets 1.5 s per move and 2 s for tags, less than in balance tests.
 - Room design in 3D (agreed to come later) and station view; simple shapes are already fixed.
 - Animations: rooms docking, coins paid, sealing bonuses, tomatoes growing, end scoring.
-- Sound, tutorial, rules screen, save and resume.
+- Sound and tutorial (a short rules screen and save/resume exist).
 
 **Tidy up**
-- The view gives a player's tomato total only; a screen needs them per garden.
+- No CI yet. A GitHub Actions workflow could run `pnpm typecheck`, `pnpm test` and `pnpm build` on pull requests and
+  pushes to `main`.
+- The view gives a player's tomato total only; the UI works out the per-garden counts itself (`src/web/core/game.ts`).
 - Card pictures in `neighbours/cards-*.png` predate the last point changes.
 - `src/deck/candidates/` is unused (ask before deleting).
 - The bot table in `bots.md` may predate the latest deck and bonuses.
 
 ## Working notes
 
-- Checks: `pnpm typecheck`, `pnpm test`.
+- Checks: `pnpm typecheck`, `pnpm test`, `pnpm build`.
 - Use the search bot (MCTS) for balance decisions. Compare rules on the same deals, and do not draw causes from
   comparing long games with short ones: length depends on how a game went.
 - The owner decides rule changes. Reply in English, plainly and briefly, and push back where something seems wrong.

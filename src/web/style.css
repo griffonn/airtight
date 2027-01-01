@@ -1,0 +1,16 @@
+/* Shared basics only. Each part has its own stylesheet next to it. Visuals come later: keep it plain and readable. */
+:root { --bg: #0d1522; --panel: #16223a; --line: #2b3b5c; --text: #e8edf5; --dim: #9fb0c8; --accent: #ffc83d; --bad: #ff7b6b; --good: #7bd88f; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.35 system-ui, sans-serif; }
+button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #1a1400; font-weight: 600; }
+input, select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+/* Left: shelf and actions. Middle: the station. Right: players, contracts, log. */
+#table { display: grid; grid-template-columns: 340px minmax(0, 1fr) 300px; gap: 8px; padding: 8px; height: 100vh; }
+#table > div { min-height: 0; overflow: auto; position: relative; }
+@media (max-width: 1000px) {
+  #table { grid-template-columns: 1fr; height: auto; }
+  #board { height: 72vh; order: -1; }
+}
