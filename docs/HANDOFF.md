@@ -119,8 +119,6 @@ with the search bot, 2-player rounds without a purchase rose from 0.03 to 0.34 p
 - Sound and tutorial (a short rules screen and save/resume exist).
 
 **Tidy up**
-- No CI yet. A GitHub Actions workflow could run `pnpm typecheck`, `pnpm test` and `pnpm build` on pull requests and
-  pushes to `main`.
 - The view gives a player's tomato total only; the UI works out the per-garden counts itself (`src/web/core/game.ts`).
 - Card pictures in `neighbours/cards-*.png` predate the last point changes.
 - `src/deck/candidates/` is unused (ask before deleting).
@@ -128,7 +126,7 @@ with the search bot, 2-player rounds without a purchase rose from 0.03 to 0.34 p
 
 ## Working notes
 
-- Checks: `pnpm typecheck`, `pnpm test`, `pnpm build`.
+- Checks: `pnpm typecheck`, `pnpm test`, `pnpm build`. CI (`.github/workflows/ci.yml`) runs them on pull requests and pushes to `main`.
 - Use the search bot (MCTS) for balance decisions. Compare rules on the same deals, and do not draw causes from
   comparing long games with short ones: length depends on how a game went.
 - The owner decides rule changes. Reply in English, plainly and briefly, and push back where something seems wrong.
