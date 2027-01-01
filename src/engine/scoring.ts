@@ -1,10 +1,10 @@
 /** The final score, in the order of the rules page. Also used mid-game: "if the game ended now". */
 import { lowestBit, popCount } from './geometry/bits.ts';
 import {
-  blockedHatches, emptyNeighbourCells, linkedPieces, pieceCount, pieceShape, touchingPieces, unmetHatches,
+  blockedHatches, MAX_PIECES, linkedPieces, pieceCount, pieceShape, touchingPieces, unmetHatches,
 } from './geometry/station.ts';
 import {
-  COINS, CONTRACT_POINTS, CONTRACTS_IN_PLAY, DEMAND, DEMANDED, OF_TYPE, playerAt, STATION, TYPES, type Rules,
+  COINS, CONTRACT_POINTS, CONTRACTS_IN_PLAY, DEMAND, DEMANDED, OF_TYPE, playerAt, STATION, TOMATOES, TYPES, type Rules,
 } from './layout.ts';
 import { moduleOfShape } from './pieces.ts';
 import { ModuleType } from './types.ts';
@@ -84,23 +84,70 @@ export function countIcons(s: Int32Array, player: number, table: Int32Array, mod
   return points;
 }
 
-/** What the airtight bonus of quarters and gardens counts: neighbours, or empty cells next to it. 0 for other types. */
-export function countAround(rules: Rules, s: Int32Array, station: number, piece: number, type: number): number {
-  if (type === ModuleType.Garden) return emptyNeighbourCells(s, station, rules.orientations, piece);
-  if (type !== ModuleType.Quarters) return 0;
-  return popCount(touchingPieces(s, station, piece, 0)) + popCount(touchingPieces(s, station, piece, 1));
+/**
+ * Writes for every piece how many modules lie between it and the hub on the way with the fewest, walking from piece to
+ * piece where hatches meet.
+ */
+export function walkToHub(s: Int32Array, station: number, out: Int32Array): void {
+  let seenLow = 1; // the hub
+  let seenHigh = 0;
+  let todoLow = 1;
+  let todoHigh = 0;
+  for (let rooms = 0; (todoLow | todoHigh) !== 0; rooms++) {
+    let behindLow = 0; // reached only through a module
+    let behindHigh = 0;
+    while ((todoLow | todoHigh) !== 0) {
+      let piece: number;
+      if (todoLow !== 0) {
+        piece = lowestBit(todoLow);
+        todoLow &= todoLow - 1;
+      } else {
+        piece = 32 + lowestBit(todoHigh);
+        todoHigh &= todoHigh - 1;
+      }
+      out[piece] = rooms;
+      const nextLow = linkedPieces(s, station, piece, 0) & ~seenLow;
+      const nextHigh = linkedPieces(s, station, piece, 1) & ~seenHigh;
+      if (moduleOfShape(pieceShape(s, station, piece)) >= 0) {
+        behindLow |= nextLow;
+        behindHigh |= nextHigh;
+      } else {
+        seenLow |= nextLow;
+        seenHigh |= nextHigh;
+        todoLow |= nextLow;
+        todoHigh |= nextHigh;
+      }
+    }
+    todoLow = behindLow & ~seenLow;
+    todoHigh = behindHigh & ~seenHigh;
+    seenLow |= todoLow;
+    seenHigh |= todoHigh;
+  }
 }
 
-export const airtightPoints = (unmet: number, around: number) => (unmet === 0 ? Math.min(4, around) : 0);
+/** What airtight quarters score with this many modules between them and the hub. */
+export const quietPoints = (rooms: number) => Math.min(6, 2 * rooms);
 
-/** What `scoreStation` counts for one piece: it can change when another piece touches it, or links it to something. */
+const walks = new Int32Array(MAX_PIECES);
+
+/** What quarters score once airtight; 0 for other types. */
+export function quartersPoints(s: Int32Array, station: number, piece: number, type: number): number {
+  if (type !== ModuleType.Quarters) return 0;
+  walkToHub(s, station, walks);
+  return quietPoints(walks[piece]!);
+}
+
+/**
+ * What `scoreStation` counts for one piece: it can change when another piece
+ * touches it, links it to something or shortens its way to the hub.
+ */
 export function scorePiece(rules: Rules, s: Int32Array, player: number, piece: number): number {
   const station = player + STATION;
   const module = moduleOfShape(pieceShape(s, station, piece));
   if (module < 0) return 0;
   const points = rules.modulePoints[module]! + iconPoints(rules, s, player, piece, module);
   if (unmetHatches(s, station, piece) !== 0) return points;
-  return points + airtightPoints(0, countAround(rules, s, station, piece, rules.moduleType[module]!));
+  return points + quartersPoints(s, station, piece, rules.moduleType[module]!);
 }
 
 export function scoreStation(rules: Rules, s: Int32Array, seat: number, out: Int32Array): void {
@@ -109,20 +156,12 @@ export function scoreStation(rules: Rules, s: Int32Array, seat: number, out: Int
   let printed = 0;
   let neighbours = 0;
   let quarters = 0;
-  let gardens = 0;
   for (let piece = 1, count = pieceCount(s, station); piece < count; piece++) {
     const module = moduleOfShape(pieceShape(s, station, piece));
     if (module < 0) continue;
     printed += rules.modulePoints[module]!;
     neighbours += iconPoints(rules, s, player, piece, module);
-    if (unmetHatches(s, station, piece) !== 0) continue;
-    const type = rules.moduleType[module]!;
-    if (type === ModuleType.Quarters) {
-      const touching = popCount(touchingPieces(s, station, piece, 0)) + popCount(touchingPieces(s, station, piece, 1));
-      quarters += Math.min(touching, 4);
-    } else if (type === ModuleType.Garden) {
-      gardens += Math.min(emptyNeighbourCells(s, station, rules.orientations, piece), 4);
-    }
+    if (unmetHatches(s, station, piece) === 0) quarters += quartersPoints(s, station, piece, rules.moduleType[module]!);
   }
   let contracts = 0;
   for (let i = 0; i < CONTRACTS_IN_PLAY; i++) contracts += s[player + CONTRACT_POINTS + i]!;
@@ -131,7 +170,7 @@ export function scoreStation(rules: Rules, s: Int32Array, seat: number, out: Int
   out[Part.Neighbours] = neighbours;
   out[Part.Blocked] = 0 - blockedHatches(s, station);
   out[Part.Quarters] = quarters;
-  out[Part.Gardens] = gardens;
+  out[Part.Gardens] = s[player + TOMATOES]!;
   out[Part.Contracts] = contracts;
   out[Part.Demand] = demandPoints(rules, s, seat);
   out[Part.Coins] = coinsPerPoint > 0 ? Math.floor(s[player + COINS]! / coinsPerPoint) : 0;

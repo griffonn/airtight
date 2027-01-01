@@ -69,7 +69,7 @@ export interface Config {
   readonly tubeCost: number;
   /** Whether buying a tube takes an action, like a purchase or scavenging. Free tubes never do. */
   readonly tubeTakesAction: boolean;
-  readonly engineCoinsPerHatch: number;
+  readonly engineCoinsPerExhaustCell: number;
   readonly contractFirst: number;
   readonly contractLater: number;
   readonly demandPoints: number;
@@ -122,6 +122,8 @@ export interface PieceView {
 export interface PlayerView {
   readonly coins: number;
   readonly freeTubes: number;
+  /** On all gardens together. */
+  readonly tomatoes: number;
   /** In placement order; pieces[0] is the hub. */
   readonly pieces: readonly PieceView[];
   /** Points from contracts, per entry of Deal.contracts; 0 if not completed. */

@@ -8,7 +8,7 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { createBot, type Bot } from '../src/bots/index.ts';
 import { playDeal, summarise, type DealResult } from '../src/bots/match.ts';
-import { MODULES } from '../src/deck/modules.ts';
+import { MODULES } from '../src/deck/station/index.ts';
 import { createEngine, defaultConfig, Phase } from '../src/engine/index.ts';
 import { createSearchBot } from '../src/search/index.ts';
 

@@ -7,7 +7,7 @@ import { writeFileSync } from 'node:fs';
 import { createBot } from '../src/bots/index.ts';
 import { createEngine, createRandom, dealFromSeed, defaultConfig, Phase, type Engine, type State } from '../src/engine/index.ts';
 import { ROUND } from '../src/engine/layout.ts';
-import { MODULES } from '../src/deck/modules.ts';
+import { MODULES } from '../src/deck/station/index.ts';
 import { createSearcher, SETTINGS } from '../src/search/index.ts';
 
 const [, , repeats = '3', part = '1', how, file] = process.argv;

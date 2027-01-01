@@ -3,7 +3,7 @@
  * Run with `pnpm bench`. Medians over repeats, after a warm-up.
  */
 import { cpus } from 'node:os';
-import { MODULES } from '../src/deck/modules.ts';
+import { MODULES } from '../src/deck/station/index.ts';
 import {
   createEngine, createRandom, dealFromSeed, defaultConfig, Phase, type Engine, type State,
 } from '../src/engine/index.ts';

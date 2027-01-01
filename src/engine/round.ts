@@ -1,8 +1,9 @@
 /** The frame around the turns: setup, refill, ageing, and the end of the game. */
+import { growTomatoes } from './airtight.ts';
 import { emptyStation, placePiece } from './geometry/station.ts';
 import {
   ACTED, ACTIONS_LEFT, AGE, COINS, CONTRACT, CONTRACTS_IN_PLAY, DECK, DECK_POSITION, DEMAND,
-  LAST_ROUND, PHASE, playerAt, REACTOR_USED, ROUND, SEAT, SHELF, SLOTS, START_SEAT, STATION, TUBE_BOUGHT, type Rules,
+  LAST_ROUND, PHASE, playerAt, ROUND, SEAT, SHELF, SLOTS, START_SEAT, STATION, TUBE_BOUGHT, type Rules,
 } from './layout.ts';
 import { HUB_AT, HUB_SHAPE } from './pieces.ts';
 import { clearTags, startTagging } from './tags.ts';
@@ -45,6 +46,7 @@ function gameEnds(s: Int32Array): boolean {
 }
 
 function endRound(rules: Rules, s: Int32Array): void {
+  for (let seat = 0; seat < rules.players; seat++) growTomatoes(s, playerAt(rules, seat));
   for (let slot = 0; slot < SLOTS; slot++) if (s[SHELF + slot]! >= 0) s[AGE + slot]!++;
   if (gameEnds(s)) {
     s[PHASE] = Phase.Over;
@@ -62,7 +64,6 @@ export function endTurn(rules: Rules, s: Int32Array): void {
   s[ACTIONS_LEFT] = 0;
   s[ACTED] = 0;
   s[TUBE_BOUGHT] = 0;
-  s[REACTOR_USED] = 0;
   const next = (s[SEAT]! + 1) % rules.players;
   if (next === s[START_SEAT]) endRound(rules, s);
   else startTurn(s, next);

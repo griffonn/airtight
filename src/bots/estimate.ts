@@ -1,7 +1,7 @@
 /**
  * The position estimate: the one place that holds what we know about the game's strategy.
  * value = the score now, plus what the score does not show yet. In the last round the future is worth nothing and the
- * value is the score itself.
+ * value is the score itself, with the tomatoes of that round.
  */
 import { popCount, lowestBit } from '../engine/geometry/bits.ts';
 import { DX, DY, MAX_HATCHES } from '../engine/geometry/orientations.ts';
@@ -10,11 +10,11 @@ import {
 } from '../engine/geometry/station.ts';
 import {
   ACTED, ACTIONS_LEFT, AIRTIGHT_MODULES, COINS, COMPLETED, CONTRACT, CONTRACT_POINTS, CONTRACT_TAKEN, CONTRACTS_IN_PLAY, DECK_POSITION,
-  DEMAND, DEMANDED, FREE_TUBES, LAST_ROUND, OF_TYPE, PHASE, playerAt, SEAT, SHELF, SLOTS, STATION, TYPES, type Rules,
+  DEMAND, DEMANDED, FREE_TUBES, GROWING, LAST_ROUND, OF_TYPE, PHASE, playerAt, SEAT, SHELF, SLOTS, STATION, TOMATOES, TYPES, type Rules,
 } from '../engine/layout.ts';
 import { BREATH } from '../engine/contracts.ts';
 import { moduleOfShape } from '../engine/pieces.ts';
-import { countAround, scorePiece } from '../engine/scoring.ts';
+import { quartersPoints, scorePiece } from '../engine/scoring.ts';
 import { Contract, ModuleType, Phase, type State } from '../engine/index.ts';
 import type { Weights } from './weights.ts';
 
@@ -30,8 +30,12 @@ export interface Estimate {
 
 /** What one piece still promises; see `Open`. */
 export type OpenPiece = Float64Array;
-/** Indices into OpenPiece: open hatches; the chance to seal the module (0: none) and what that pays, in points or coins. */
-export const Open = { Hatches: 0, Chance: 1, Points: 2, Coins: 3 } as const;
+/**
+ * Indices into OpenPiece: open hatches; the chance to seal the module (0: none) and what that pays, in points, in coins,
+ * and in points that come one by one at the end of each round.
+ */
+export const Open = { Hatches: 0, Chance: 1, Points: 2, Coins: 3, Growth: 4 } as const;
+export const OPEN_PARTS = 5;
 
 /** What a station has done for the contracts, by index in Fact. */
 export type ContractFacts = Int32Array;
@@ -47,12 +51,12 @@ export interface EstimateParts {
   /** How far the game is, as a small whole number: 0 in the last round, more the more cards are left. */
   stage(state: State): number;
   readonly stages: number;
-  /** Changes only when another piece touches this one. `player` is the offset of the player's block. */
+  /** Changes only when another piece touches this one or shortens its way to the hub. `player` is the offset of the player's block. */
   openPiece(state: State, player: number, piece: number, out: OpenPiece): void;
-  /** The same from its numbers: hatches not met, those of them facing a cell that can be built on, and `countAround`. */
-  openShape(shape: number, unmet: number, empty: number, around: number, out: OpenPiece): void;
-  /** What sealing a module pays, given its chance, points and coins. */
-  sealWorth(chance: number, points: number, coins: number, stage: number): number;
+  /** The same from its numbers: hatches not met, those of them facing a cell that can be built on, and `quartersPoints`. */
+  openShape(shape: number, unmet: number, empty: number, quiet: number, out: OpenPiece): void;
+  /** What the OpenPiece that starts at `from[at]` adds for the chance to seal it. */
+  sealWorth(from: Float64Array, at: number, stage: number): number;
   /** All open hatches of a station; `sealable` is the sum of sealWorth in the order of the pieces. */
   hatchWorth(open: number, sealable: number, stage: number): number;
   /** How far a contract has come, 0 to 1. */
@@ -61,7 +65,7 @@ export interface EstimateParts {
   contractWorth(state: State, index: number, progress: number): number;
   /** One demanded type, given how many modules of it I have and the best rival has. */
   demandWorth(mine: number, rival: number, stage: number): number;
-  /** Puts it together. `points` is the station's score without contracts, `contracts` the sum of contractWorth. */
+  /** Puts it together. `points` is the station's score without tomatoes and contracts, `contracts` the sum of contractWorth. */
   total(
     state: State, player: number, seat: number, stage: number, points: number, demand: number, hatches: number,
     contracts: number,
@@ -85,6 +89,7 @@ export function createEstimate(rules: Rules, w: Weights): Estimate {
   const stages = rules.deckSize + SLOTS + 1;
   /** Rounds still to be played after this one, guessed from the cards left. */
   const roundsLeft = (cards: number) => (cards === 0 ? 0 : Math.max(1, (cards - SLOTS) / (players * w.buyRate)));
+  const roundsLeftAt = Float64Array.from({ length: stages }, (_, cards) => roundsLeft(cards));
   /** By stage: 1 while the game is young, falling to 0 in the last round. */
   const young = Float64Array.from({ length: stages }, (_, cards) => Math.min(1, roundsLeft(cards) / w.horizon));
   /** By stage: 1 while there is still a turn or two to finish things. */
@@ -96,13 +101,16 @@ export function createEstimate(rules: Rules, w: Weights): Estimate {
     popCount(s[player + OF_TYPE + 2 * type]!) + popCount(s[player + OF_TYPE + 2 * type + 1]!);
 
   /** What sealing this module would still pay. */
-  function sealBonus(shape: number, module: number, around: number, out: OpenPiece): void {
-    out[Open.Points] = out[Open.Coins] = 0;
+  function sealBonus(shape: number, module: number, quiet: number, out: OpenPiece): void {
+    out[Open.Points] = out[Open.Coins] = out[Open.Growth] = 0;
     switch (rules.moduleType[module]) {
-      case ModuleType.Quarters: out[Open.Points] = Math.min(4, around + 1); break;
-      case ModuleType.Garden: out[Open.Points] = Math.min(4, around); break;
+      case ModuleType.Quarters: out[Open.Points] = quiet; break;
+      case ModuleType.Garden:
+        out[Open.Points] = 1;
+        out[Open.Growth] = table.hatchCount[shape * 8]!;
+        break;
       case ModuleType.Tank: out[Open.Points] = w.freeTube; break;
-      case ModuleType.Engine: out[Open.Coins] = config.engineCoinsPerHatch * table.hatchCount[shape * 8]!; break;
+      case ModuleType.Engine: out[Open.Coins] = config.engineCoinsPerExhaustCell * table.exhaustCount[shape * 8]!; break;
       default: out[Open.Points] = w.action;
     }
   }
@@ -114,14 +122,14 @@ export function createEstimate(rules: Rules, w: Weights): Estimate {
     return chance;
   });
 
-  function openShape(shape: number, unmet: number, empty: number, around: number, out: OpenPiece): void {
+  function openShape(shape: number, unmet: number, empty: number, quiet: number, out: OpenPiece): void {
     out[Open.Hatches] = empty;
     out[Open.Chance] = 0;
     const module = moduleOfShape(shape);
     // A module with a hatch that is blocked or faces the space behind an exhaust can never be sealed.
     if (unmet === 0 || module < 0 || empty !== unmet) return;
     out[Open.Chance] = chances[empty]!;
-    sealBonus(shape, module, around, out);
+    sealBonus(shape, module, quiet, out);
   }
 
   function openPiece(s: State, player: number, piece: number, out: OpenPiece): void {
@@ -141,12 +149,13 @@ export function createEstimate(rules: Rules, w: Weights): Estimate {
       if (((s[station + CLOSED + fy]! >>> fx) & 1) === 0) empty++;
     }
     const module = moduleOfShape(shape);
-    const around = module < 0 ? 0 : countAround(rules, s, station, piece, rules.moduleType[module]!);
-    openShape(shape, unmet, empty, around, out);
+    const quiet = module < 0 ? 0 : quartersPoints(s, station, piece, rules.moduleType[module]!);
+    openShape(shape, unmet, empty, quiet, out);
   }
 
-  const sealWorth = (chance: number, points: number, coins: number, at: number) =>
-    chance * (coins > 0 ? coins * (pointsPerCoin + w.coinEarly * young[at]!) : points);
+  const sealWorth = (from: Float64Array, i: number, at: number) =>
+    from[i + Open.Chance]! * (from[i + Open.Points]! + from[i + Open.Coins]! * (pointsPerCoin + w.coinEarly * young[at]!)
+      + Math.min(from[i + Open.Growth]!, roundsLeftAt[at]!));
 
   /** Open hatches: room to build, the risk of dead ends, and the modules that could still be sealed. */
   function hatchWorth(open: number, sealable: number, at: number): number {
@@ -154,7 +163,7 @@ export function createEstimate(rules: Rules, w: Weights): Estimate {
     return young[at]! * (room - w.openRisk * open) + reach[at]! * w.sealScale * sealable;
   }
 
-  const one: OpenPiece = new Float64Array(4);
+  const one: OpenPiece = new Float64Array(OPEN_PARTS);
 
   function hatches(s: State, player: number, at: number): number {
     let open = 0;
@@ -162,7 +171,7 @@ export function createEstimate(rules: Rules, w: Weights): Estimate {
     for (let piece = 0, count = pieceCount(s, player + STATION); piece < count; piece++) {
       openPiece(s, player, piece, one);
       open += one[Open.Hatches]!;
-      if (one[Open.Chance]! > 0) sealable += sealWorth(one[Open.Chance]!, one[Open.Points]!, one[Open.Coins]!, at);
+      if (one[Open.Chance]! > 0) sealable += sealWorth(one, 0, at);
     }
     return hatchWorth(open, sealable, at);
   }
@@ -248,11 +257,20 @@ export function createEstimate(rules: Rules, w: Weights): Estimate {
     return total;
   }
 
+  /** The tomatoes still to come: this round's are certain, the others depend on how long the game lasts. */
+  function growth(s: State, player: number, at: number): number {
+    if (s[PHASE] === Phase.Over) return 0;
+    const rounds = 1 + roundsLeftAt[at]!;
+    let tomatoes = 0;
+    for (let rest = s[player + GROWING]!, room = 1; rest !== 0; rest >>>= 8, room++) tomatoes += (rest & 255) * Math.min(room, rounds);
+    return tomatoes;
+  }
+
   function total(
     s: State, player: number, seat: number, at: number, points: number, demanded: number, hatched: number,
     contracted: number,
   ): number {
-    let score = points;
+    let score = points + s[player + TOMATOES]! + growth(s, player, at);
     for (let i = 0; i < CONTRACTS_IN_PLAY; i++) score += s[player + CONTRACT_POINTS + i]!;
     const coins = s[player + COINS]!;
     score += at === 0 ? (pointsPerCoin && Math.floor(coins / config.coinsPerPoint)) : coins * pointsPerCoin;
@@ -264,7 +282,7 @@ export function createEstimate(rules: Rules, w: Weights): Estimate {
     return score + hatched + reach[at]! * (w.freeTube * Math.min(s[player + FREE_TUBES]!, 3) + w.contract * contracted);
   }
 
-  /** The station's score as it stands, without contracts. */
+  /** The station's score as it stands, without tomatoes and contracts. */
   function stationPoints(s: State, player: number): number {
     let points = 0 - blockedHatches(s, player + STATION);
     for (let piece = 1, count = pieceCount(s, player + STATION); piece < count; piece++) points += scorePiece(rules, s, player, piece);

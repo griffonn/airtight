@@ -59,7 +59,7 @@ export function validate(config: Config, pricing: PricingRule): void {
   if (![2, 3, 4].includes(config.players)) fail(`players must be 2, 3 or 4, not ${config.players}`);
   if (config.mode !== pricing.id) fail(`mode "${config.mode}" does not match the pricing rule "${pricing.id}"`);
   const numbers = [
-    'bountyPerRound', 'deckPerPlayer', 'startCoins', 'scavengeCoins', 'tubeCost', 'engineCoinsPerHatch',
+    'bountyPerRound', 'deckPerPlayer', 'startCoins', 'scavengeCoins', 'tubeCost', 'engineCoinsPerExhaustCell',
     'contractFirst', 'contractLater', 'demandPoints', 'coinsPerPoint',
   ] as const;
   for (const name of numbers) if (!isCount(config[name])) fail(`${name} must be a whole number of at least 0, not ${config[name]}`);

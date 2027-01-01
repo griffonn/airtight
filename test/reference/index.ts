@@ -9,7 +9,7 @@ import {
 } from '../../src/engine/types.ts';
 import { HUB, STEP, TUBES, TUBE_SHAPES, behind, opposite, orientations } from './geometry.ts';
 import {
-  airtightModules, birds, blockedHatches, bounds, cellKey, connections, emptyNeighbours, groupHug, hasLoop, linked, occupancy,
+  airtightModules, birds, blockedHatches, bounds, cellKey, connections, groupHug, hasLoop, linked, modulesToHub, occupancy,
   oneOfEach, pieceAt, place, touching, type Piece,
 } from './station.ts';
 
@@ -37,6 +37,8 @@ export interface Player {
   coins: number;
   freeTubes: number;
   pieces: Piece[];
+  /** The tomatoes of the airtight gardens. */
+  tomatoes: Map<Piece, number>;
   /** Per entry of Deal.contracts; null if not completed. */
   contracts: (number | null)[];
 }
@@ -59,7 +61,7 @@ export class Reference implements ReferenceGame {
   actionsLeft = 0;
   acted = false;
   tubeBought = false;
-  reactorUsed = false;
+  reactorsThisTurn = 0;
   boughtThisRound = false;
   /** Rounds in a row, up to now, in which nobody bought a module. */
   idleRounds = 0;
@@ -74,6 +76,7 @@ export class Reference implements ReferenceGame {
       coins: config.startCoins,
       freeTubes: 0,
       pieces: [place('hub', 0, 0, HUB, HUB_AT, HUB_AT)],
+      tomatoes: new Map<Piece, number>(),
       contracts: [null, null, null],
     }));
   }
@@ -119,6 +122,7 @@ export class Reference implements ReferenceGame {
             airtight: sealed.has(i),
           })),
           contractPoints: p.contracts.map((c) => c ?? 0),
+          tomatoes: [...p.tomatoes.values()].reduce((sum, n) => sum + n, 0),
         };
       }),
     };
@@ -245,10 +249,22 @@ export class Reference implements ReferenceGame {
     this.actionsLeft = 1;
     this.acted = false;
     this.tubeBought = false;
-    this.reactorUsed = false;
+    this.reactorsThisTurn = 0;
+  }
+
+  /** A garden grows up to one more tomato than it has hatches. */
+  private growTomatoes(): void {
+    for (const player of this.players) {
+      for (const [garden, n] of player.tomatoes) {
+        const most = garden.hatches.length + 1;
+        if (n === most) this.events.push(`garden full, ${garden.hatches.length} hatches`);
+        player.tomatoes.set(garden, Math.min(most, n + 1));
+      }
+    }
   }
 
   private endRound(): void {
+    this.growTomatoes();
     for (const item of this.shelf) if (item) item.age++;
     this.tags = this.tags.map(() => null);
     this.actionsLeft = 0;
@@ -324,16 +340,23 @@ export class Reference implements ReferenceGame {
       const def = this.config.modules[player.pieces[i]!.def]!;
       this.events.push(`airtight ${['quarters', 'garden', 'tank', 'engine', 'reactor'][def.type]}`);
       if (def.type === ModuleType.Tank) player.freeTubes++;
-      if (def.type === ModuleType.Engine) player.coins += this.config.engineCoinsPerHatch * def.hatches.length;
-      if (def.type === ModuleType.Reactor) {
-        if (this.reactorUsed) {
-          this.events.push('second reactor in a turn');
-        } else {
-          if (kind === ActionKind.Tube) this.events.push('reactor sealed by a tube');
-          if (!this.acted) this.events.push('reactor sealed before the mandatory action');
-          this.reactorUsed = true;
-          this.actionsLeft++;
+      if (def.type === ModuleType.Engine) {
+        const cells = player.pieces[i]!.behind.length;
+        if (cells > 0) {
+          this.events.push('airtight engine with an exhaust');
+          player.coins += this.config.engineCoinsPerExhaustCell * cells;
         }
+      }
+      if (def.type === ModuleType.Garden) {
+        this.events.push(`airtight garden, ${def.hatches.length} hatches`);
+        player.tomatoes.set(player.pieces[i]!, 1);
+      }
+      if (def.type === ModuleType.Reactor) {
+        if (this.reactorsThisTurn > 0) this.events.push('second reactor in a turn');
+        if (kind === ActionKind.Tube) this.events.push('reactor sealed by a tube');
+        if (!this.acted) this.events.push('reactor sealed before the mandatory action');
+        this.reactorsThisTurn++;
+        this.actionsLeft++;
       }
     }
 
@@ -380,8 +403,8 @@ export class Reference implements ReferenceGame {
           const n = [...others].filter((j) => pieces[j]!.kind === 'module' && types.includes(modules[pieces[j]!.def]!.type)).length;
           neighbours += points * n;
         }
-        if (sealed.has(i) && def.type === ModuleType.Quarters) quarters += Math.min(4, touch[i]!.size);
-        if (sealed.has(i) && def.type === ModuleType.Garden) gardens += Math.min(4, emptyNeighbours(pieces, i));
+        if (sealed.has(i) && def.type === ModuleType.Quarters) quarters += Math.min(6, 2 * modulesToHub(pieces, i));
+        gardens += player.tomatoes.get(piece) ?? 0;
       });
       const blocked = 0 - blockedHatches(pieces);
       const contracts = player.contracts.reduce<number>((sum, c) => sum + (c ?? 0), 0);

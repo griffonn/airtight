@@ -21,7 +21,7 @@ import { createBot, createEstimate, weightsFor, type Bot, type Estimate } from '
 import { ROUND_CAP } from '../src/bots/match.ts';
 import { ORDERS } from '../src/bots/tags/balanced.ts';
 import { roomWorth } from '../src/bots/tags/worth.ts';
-import { MODULES } from '../src/deck/modules.ts';
+import { MODULES } from '../src/deck/station/index.ts';
 import { add, figuresOf, runDeals, type Sums } from './sums.ts';
 
 const MIXED = ['balanced', 'oldest', 'deny', 'cheap'];

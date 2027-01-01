@@ -106,16 +106,27 @@ export function linked(pieces: readonly Piece[], index: number): Set<number> {
   return result;
 }
 
-/** Distinct empty cells sharing an edge with the piece. */
-export function emptyNeighbours(pieces: readonly Piece[], index: number): number {
-  const map = occupancy(pieces);
-  const empty = new Set<number>();
-  for (const [x, y] of pieces[index]!.cells) {
-    for (const [dx, dy] of STEP) {
-      if (pieceAt(map, x + dx, y + dy) === undefined) empty.add(cellKey(x + dx, y + dy));
-    }
+/**
+ * The fewest modules one has to walk through from the piece to the hub (pieces[0]), going from piece to piece where
+ * hatches meet. The piece itself and tubes do not count.
+ */
+export function modulesToHub(pieces: readonly Piece[], index: number): number {
+  const graph = connections(pieces);
+  const fewest = pieces.map((_, i) => (i === index ? 0 : Infinity));
+  // Improve the counts along every meeting of hatches until nothing changes.
+  for (let changed = true; changed; ) {
+    changed = false;
+    graph.forEach((links, i) => {
+      for (const j of links) {
+        const through = fewest[i]! + (pieces[j]!.kind === 'module' && j !== index ? 1 : 0);
+        if (through < fewest[j]!) {
+          fewest[j] = through;
+          changed = true;
+        }
+      }
+    });
   }
-  return empty.size;
+  return fewest[0]!;
 }
 
 export function blockedHatches(pieces: readonly Piece[]): number {

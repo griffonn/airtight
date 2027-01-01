@@ -2,7 +2,7 @@
 import { pieceCount, pieceOrientation, pieceShape, pieceX, pieceY, unmetHatches } from './geometry/station.ts';
 import {
   ACTED, ACTIONS_LEFT, AGE, COINS, CONTRACT_POINTS, CONTRACTS_IN_PLAY, DECK_POSITION, FREE_TUBES, LAST_ROUND, PHASE,
-  playerAt, ROUND, SEAT, SHELF, SLOTS, START_SEAT, STATION, TAGS, TUBE_BOUGHT, type Rules,
+  playerAt, ROUND, SEAT, SHELF, SLOTS, START_SEAT, STATION, TAGS, TOMATOES, TUBE_BOUGHT, type Rules,
 } from './layout.ts';
 import { HUB_SHAPE, moduleOfShape, TUBE_SHAPES } from './pieces.ts';
 import { Part, PARTS, scoreStation } from './scoring.ts';
@@ -27,6 +27,7 @@ function playerView(rules: Rules, s: Int32Array, seat: number): PlayerView {
   return {
     coins: s[player + COINS]!,
     freeTubes: s[player + FREE_TUBES]!,
+    tomatoes: s[player + TOMATOES]!,
     pieces: Array.from({ length: pieceCount(s, station) }, (_, piece) => pieceView(s, station, piece)),
     contractPoints: Array.from(s.subarray(player + CONTRACT_POINTS, player + CONTRACT_POINTS + CONTRACTS_IN_PLAY)),
   };

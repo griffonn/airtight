@@ -16,7 +16,7 @@ import {
 } from '../src/engine/types.ts';
 import { pick, randomScenario, seeded, type Random } from './reference/arbitrary.ts';
 import { Reference } from './reference/index.ts';
-import { SCRIPTS, birdsGame, crowdedGame, hugGame, loopGame } from './reference/scenarios.ts';
+import { SCRIPTS, birdsGame, crowdedGame, hugGame, loopGame, shortcutGame } from './reference/scenarios.ts';
 
 const INDEX = fileURLToPath(new URL('../src/engine/index.ts', import.meta.url));
 const REF_ONLY = process.env['DIFF_REF_ONLY'] === '1';
@@ -256,7 +256,7 @@ describe.skipIf(!ENGINE_EXISTS && !REF_ONLY)(
   `engine against reference${ENGINE_EXISTS || REF_ONLY ? '' : ' (SKIPPED: src/engine/index.ts does not exist yet)'}`,
   () => {
     it('agrees on the scripted games', { timeout: 0 }, () => {
-      for (const script of [...SCRIPTS, birdsGame(), loopGame(), hugGame(), crowdedGame()]) {
+      for (const script of [...SCRIPTS, birdsGame(), loopGame(), hugGame(), shortcutGame(), crowdedGame()]) {
         play(script.name, script.config, script.deal, (_, __, step) => script.actions[step] ?? null, seeded(7));
       }
     });

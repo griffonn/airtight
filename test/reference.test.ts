@@ -5,9 +5,10 @@ import { module } from './reference/arbitrary.ts';
 import { TUBES, orientations } from './reference/geometry.ts';
 import { END_TURN, Reference, SCAVENGE, encodePlace, encodeTags } from './reference/index.ts';
 import {
-  birdsGame, crowdedGame, hugGame, idleGame, lastRoundGame, loopGame, reactorGame, tieGame, type Script,
+  birdsGame, crowdedGame, exhaustGame, hugGame, idleGame, lastRoundGame, loopGame, reactorGame, shortcutGame, tieGame, tomatoGame,
+  type Script,
 } from './reference/scenarios.ts';
-import { birds, connections, emptyNeighbours, groupHug, hasLoop, oneOfEach, place, type Piece } from './reference/station.ts';
+import { birds, connections, groupHug, hasLoop, oneOfEach, place, type Piece } from './reference/station.ts';
 
 /** Plays a script up to (not including) action `until`, insisting that every action is on the legal list. */
 function play(script: Script, until = script.actions.length): Reference {
@@ -106,7 +107,7 @@ describe(lastRoundGame.name, () => {
       tags: [null, null],
     });
     expect(coins(game)).toEqual([5, 7]);
-    expect(totals(game)).toEqual([10, 11]); // 5+4+1 and 4+1 (quarters)+4+2
+    expect(totals(game)).toEqual([10, 10]); // 5+4+1 and 4+4+2; quarters at the hub score nothing
   });
 
   it('counts the bounty towards what a buyer can afford', () => {
@@ -118,9 +119,9 @@ describe(lastRoundGame.name, () => {
 
   it('scores a garden that hates quarters it does not touch', () => {
     const game = play(lastRoundGame, 11);
-    // Printed 4+3, quarters 1, garden 4 of its 5 empty neighbours, demand 4, coins 5 -> 1.
+    // Printed 4+3, quarters at the hub 0, one tomato, demand 4, coins 5 -> 1.
     expect(game.scores()[1]).toEqual({
-      printed: 7, neighbours: 0, blocked: 0, quarters: 1, gardens: 4, contracts: 0, demand: 4, coins: 1, total: 17,
+      printed: 7, neighbours: 0, blocked: 0, quarters: 0, gardens: 1, contracts: 0, demand: 4, coins: 1, total: 13,
     });
     expect(coins(game)).toEqual([6, 5]);
   });
@@ -134,7 +135,7 @@ describe(lastRoundGame.name, () => {
     });
     expect(game.legalActions()).toEqual([]);
     expect(coins(game)).toEqual([9, 5]);
-    expect(totals(game)).toEqual([12, 17]);
+    expect(totals(game)).toEqual([12, 14]);
     expect(game.events).toContain('deck-out ending');
   });
 });
@@ -163,15 +164,17 @@ describe(tieGame.name, () => {
 });
 
 describe(reactorGame.name, () => {
-  it('gives one extra action per turn', () => {
+  it('gives an extra action for each', () => {
     const game = play(reactorGame, 11);
     expect(game.view()).toMatchObject({ seat: 0, actionsLeft: 1, mayEndTurn: true }); // the west reactor is airtight
     game.apply(reactorGame.actions[11]!);
     expect(game.view().players[0]!.pieces.map((p) => p.airtight)).toEqual([false, true, true, false]);
-    expect(game.view().actionsLeft).toBe(1); // the second reactor gave nothing
+    expect(game.view().actionsLeft).toBe(2);
     expect(game.events).toContain('second reactor in a turn');
     game.apply(SCAVENGE);
+    game.apply(SCAVENGE);
     expect(game.view().actionsLeft).toBe(0);
+    expect(coins(game)[0]).toBe(17);
   });
 });
 
@@ -196,9 +199,24 @@ describe(idleGame.name, () => {
     expect(game.view()).toMatchObject({ phase: Phase.Over, round: 4, startSeat: 1, lastRound: true, deckLeft: 0 });
     expect(game.view().shelf.map((s) => s?.age ?? null)).toEqual([1, 1, null, 5, 5]);
     expect(coins(game)).toEqual([31, 18]);
-    // Demand 4 each; quarters by the hub 1, or garden 4; coins 10 and 6.
-    expect(totals(game)).toEqual([15, 14]);
+    // Demand 4 each; quarters by the hub 0, a garden with its 2 tomatoes; coins 10 and 6.
+    expect(totals(game)).toEqual([14, 12]);
     expect(game.events).toContain('deck-out ending');
+  });
+});
+
+describe(tomatoGame.name, () => {
+  it('stops at one more than the hatches', () => {
+    const after = (actions: number) => play(tomatoGame, actions).view().players[0]!.tomatoes;
+    expect([4, 7, 13, 19].map(after)).toEqual([1, 2, 3, 3]);
+    expect(play(tomatoGame).scores()[0]!.gardens).toBe(3);
+  });
+});
+
+describe(exhaustGame.name, () => {
+  it('pays per cell behind the exhaust, and nothing without one', () => {
+    expect(coins(play(exhaustGame, 3))).toEqual([8, 14]);
+    expect(coins(play(exhaustGame))).toEqual([17, 11]);
   });
 });
 
@@ -242,12 +260,6 @@ describe('contracts and station facts', () => {
     const all = [0, 1, 2, 3, 4].map((d) => unit(d, d, 0, 'N'));
     expect(oneOfEach(all, types)).toBe(true);
     expect(oneOfEach(all.slice(1), types)).toBe(false);
-  });
-
-  it('counts each empty cell once, enclosed ones included', () => {
-    const u = place('module', 0, 0, module(1, ['#.#', '###'], '00N'), 0, 0);
-    // The notch (1,0) touches three of its cells. Then (0,-1),(2,-1),(-1,0),(-1,1),(3,0),(3,1),(0,2),(1,2),(2,2).
-    expect(emptyNeighbours([u], 0)).toBe(10);
   });
 });
 
@@ -293,6 +305,18 @@ describe('planned games', () => {
     expect(game.players.map((p) => p.contracts[0]).sort()).toEqual([2, 5]);
     expect(game.events).toContain(`${contract} first`);
     expect(game.events).toContain(`${contract} later`);
+  });
+
+  it('score quarters by the shorter way once a loop of tubes offers one', () => {
+    const script = shortcutGame();
+    const most = [0, 1].map(() => 0);
+    const game = new Reference(script.config, script.deal);
+    for (const action of script.actions) {
+      game.apply(action);
+      game.scores().forEach((score, seat) => (most[seat] = Math.max(most[seat]!, score.quarters)));
+    }
+    const last = game.scores().map((score) => score.quarters);
+    expect([Math.max(...most), last[most.indexOf(Math.max(...most))]]).toEqual([6, 2]);
   });
 
   it('reach 64 pieces', () => {

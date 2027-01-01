@@ -168,7 +168,7 @@ export function randomScenario(seed: number): Scenario {
       startCoins: random(3) === 0 ? random(5) : 4 + random(17),
       scavengeCoins: 1 + random(8),
       tubeCost: random(5),
-      engineCoinsPerHatch: random(4),
+      engineCoinsPerExhaustCell: random(5),
       contractFirst: random(8),
       contractLater: random(4),
       demandPoints: random(6),

@@ -37,7 +37,7 @@ const plain: readonly ModuleDef[] = [
 ];
 const modules: readonly ModuleDef[] = [...plain, ...plain, ...plain];
 
-/** Two players, one deck module each: the price, a free tube, garden and quarters points, age, bounty, the last round. */
+/** Two players, one deck module each: the price, a free tube, tomatoes, quarters points, age, bounty, the last round. */
 export const lastRoundGame: Script = {
   name: 'two players to the last round',
   config: { ...defaultConfig(2, modules), deckPerPlayer: 1 },
@@ -72,7 +72,10 @@ export const tieGame: Script = {
 /** Modules 0-9 as above, except that the first reactor has two hatches. */
 const reactorModules: readonly ModuleDef[] = [...plain.slice(0, 4), dom(4, '00W 10E', 1), ...plain];
 
-/** A second reactor in one turn, sealed by a tube, gives nothing; the first one's extra action is used to scavenge. */
+/**
+ * A second reactor in one turn, sealed by a tube, gives a second extra action: after the purchase (which seals the first)
+ * seat 0 has 1 action, after the crossing 2, and uses both to scavenge. Its coins: 7 after the crossing, 17 at the end.
+ */
 export const reactorGame: Script = {
   name: 'two reactors in a turn',
   config: { ...defaultConfig(2, reactorModules), deckPerPlayer: 1, startCoins: 20 },
@@ -84,7 +87,7 @@ export const reactorGame: Script = {
     // Refill: slot 0 gets the one-hatch reactor (module 9).
     tags('12345'), tags('12345'),
     SCAVENGE, END_TURN, // seat 1 starts
-    west(0), tube(0, 0, 19, 16), SCAVENGE, END_TURN, // seat 0: reactor on the west, then a crossing seals the other
+    west(0), tube(0, 0, 19, 16), SCAVENGE, SCAVENGE, END_TURN, // seat 0: reactor on the west, then a crossing seals the other
   ],
 };
 
@@ -97,7 +100,7 @@ const idleRound: readonly Action[] = [tags('12345'), tags('12345'), SCAVENGE, EN
  */
 export const idleGame: Script = {
   name: 'three idle rounds, then purchases',
-  config: { ...defaultConfig(2, [dom(0, '00W', 0), dom(1, '00W', 0), dom(2, '00W', 0), dom(3, '00W', 0), dom(4, '00W', 0), ...plain]), deckPerPlayer: 1, startCoins: 5, engineCoinsPerHatch: 3 },
+  config: { ...defaultConfig(2, [dom(0, '00W', 0), dom(1, '00W', 0), dom(2, '00W', 0), dom(3, '00W', 0), dom(4, '00W', 0), ...plain]), deckPerPlayer: 1, startCoins: 5 },
   deal: { order: [0, 1, 2, 3, 4, 5, 6], contracts: [2, 3, 4], demand: [0, 1], startSeat: 1 },
   actions: [
     ...idleRound, ...idleRound, ...idleRound,
@@ -111,7 +114,46 @@ export const idleGame: Script = {
   ],
 };
 
-export const SCRIPTS: readonly Script[] = [lastRoundGame, tieGame, reactorGame, idleGame];
+/**
+ * A garden with two hatches holds three tomatoes. Seat 0 seals it in round 0 (1 tomato); after the ends of rounds 0, 1
+ * and 2 it has 2, 3 and still 3, and scores 3.
+ */
+export const tomatoGame: Script = {
+  name: 'tomatoes up to the cap',
+  config: { ...defaultConfig(2, [plain[0]!, dom(1, '00W 10E', 0), ...plain.slice(2), ...plain]), deckPerPlayer: 1 },
+  deal: { order: [0, 1, 2, 3, 4, 5, 6], contracts: [2, 3, 4], demand: [0, 2], startSeat: 0 },
+  actions: [
+    tags('12345'), tags('12345'),
+    east(1), tube(0, 0, 19, 16), END_TURN, // seat 0: the garden, sealed by a bought crossing
+    SCAVENGE, END_TURN,
+    ...idleRound, ...idleRound,
+  ],
+};
+
+/**
+ * Engine coins, 3 per cell behind the exhaust. Seat 0 pays 4+4 for an engine with two cells behind it and gets 6:
+ * 10-8+6 = 8 coins, seat 1 has 14, and scavenges to 19. In round 1 seat 1 pays 4+4 for an engine without an exhaust and
+ * gets nothing: 11 coins, seat 0 has 12 (17 after scavenging).
+ */
+export const exhaustGame: Script = {
+  name: 'engines with and without an exhaust',
+  config: {
+    ...defaultConfig(2, [...plain.slice(0, 3), { ...dom(3, '00W', 2), exhaust: 2 }, plain[4]!, ...plain.slice(0, 3), dom(3, '00W', 2), plain[4]!]),
+    deckPerPlayer: 1,
+    engineCoinsPerExhaustCell: 3,
+  },
+  deal: { order: [0, 1, 2, 3, 4, 8, 5], contracts: [2, 3, 4], demand: [0, 1], startSeat: 0 },
+  actions: [
+    tags('12345'), tags('12345'),
+    east(3), END_TURN,
+    SCAVENGE, END_TURN,
+    tags('12345'), tags('12345'),
+    east(3), END_TURN, // seat 1 starts
+    SCAVENGE, END_TURN,
+  ],
+};
+
+export const SCRIPTS: readonly Script[] = [lastRoundGame, tieGame, reactorGame, idleGame, tomatoGame, exhaustGame];
 
 /** A step of a station-building plan: a tube, or the purchase of a module that satisfies `want`, at a fixed place. */
 type Step =
@@ -220,6 +262,34 @@ export function hugGame(): Script {
       { want: isType(0), t: 0, x: 17, y: 16 }, { want: isType(1), t: 0, x: 19, y: 16 },
       { want: isType(2), t: 3, x: 20, y: 14 }, { want: isType(3), t: 3, x: 22, y: 14 },
       { want: isType(4), t: 1, x: 21, y: 17 },
+    ],
+    false,
+  );
+}
+
+/**
+ * Each player strings four modules eastwards from the hub and quarters behind them, then lays tubes underneath from the
+ * quarters back to the first module. With the first crossing the quarters are airtight and four modules from the hub:
+ * 6 points, the maximum. The last crossing closes the loop, and the way through the tubes has one module: 2 points.
+ */
+export function shortcutGame(): Script {
+  const five = [
+    dom(0, '00W 10S', 1),
+    dom(1, '00W 10E 10S', 1),
+    dom(2, '00W 10E', 1), dom(3, '00W 10E', 1), dom(4, '00W 10E', 1),
+  ];
+  const isType = (type: ModuleType) => (def: ModuleDef) => def.type === type;
+  return planned(
+    'quarters with a shorter way through a tube loop',
+    rich(copies(five, 5), 8),
+    { order: inOrder(5).slice(0, 21), contracts: [2, 3, 4], demand: [0, 1], startSeat: 0 },
+    [
+      { want: isType(1), t: 0, x: 17, y: 16 }, { want: isType(2), t: 0, x: 19, y: 16 },
+      { want: isType(3), t: 0, x: 21, y: 16 }, { want: isType(4), t: 0, x: 23, y: 16 },
+      { want: isType(0), t: 0, x: 25, y: 16 },
+      { tube: 0, t: 0, x: 26, y: 17 }, { tube: 0, t: 0, x: 25, y: 17 },
+      { tube: 1, t: 2, x: 22, y: 17 }, { tube: 1, t: 2, x: 19, y: 17 },
+      { tube: 0, t: 0, x: 18, y: 17 },
     ],
     false,
   );

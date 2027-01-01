@@ -3,15 +3,14 @@
  * places for a piece, and what follows from putting it there. Most simulations meet stations that are here already.
  *
  * The rules are the engine's: a placement is played by its `place` on a full state, and what it changed besides the
- * station is written down. Those effects can depend only on the station, the contracts already taken and whether a
- * reactor was used this turn.
+ * station is written down. Those effects can depend only on the station and the contracts already taken.
  */
-import { Open, type Estimate } from '../bots/estimate.ts';
+import { Open, OPEN_PARTS as PARTS, type Estimate } from '../bots/estimate.ts';
 import { popCount } from '../engine/geometry/bits.ts';
 import { blockedHatches, MAX_PIECES, pieceCount } from '../engine/geometry/station.ts';
 import { ActionKind, actionSlot, type Action, type State } from '../engine/index.ts';
 import {
-  COMPLETED, CONTRACT, CONTRACT_TAKEN, CONTRACTS_IN_PLAY, DEMAND, DEMANDED, OF_TYPE, PLAYER_SIZE, playerAt, REACTOR_USED,
+  COMPLETED, CONTRACT, CONTRACT_TAKEN, CONTRACTS_IN_PLAY, DEMAND, DEMANDED, OF_TYPE, PLAYER_SIZE, playerAt,
   SEAT, SHELF, STATION, type Rules,
 } from '../engine/layout.ts';
 import { MODULE_SHAPES, moduleOfShape, TUBE_SHAPES } from '../engine/pieces.ts';
@@ -31,11 +30,9 @@ export const COMPACT_PLAYER = BOARD + 1;
 /** What a board stands for: the module sets and the station. */
 const BLOCK = PLAYER_SIZE - OF_TYPE;
 const SLOT_BITS = 7 << 3;
-/** Three contracts taken or not; the same and a reactor used or not. */
+/** Three contracts taken or not. */
 const TAKEN = 8;
-const VARIANTS = 2 * TAKEN;
 const UNKNOWN = Infinity;
-const PARTS = 4; // of a piece, as in Open
 
 export interface Boards {
   /** Forgets everything and makes `to` the compact form of a full state. */
@@ -82,8 +79,8 @@ export function createBoards(
   let piecesAt = new Int32Array(1);
   /** [board * KINDS + module or TUBES]: a list in `spots`, 0 if not asked yet. */
   let listAt = new Int32Array(KINDS);
-  /** [board * VARIANTS + variant]: what placing its last piece did, in `effects`, 0 if not known yet. */
-  let effectsAt = new Int32Array(VARIANTS);
+  /** [board * TAKEN + variant]: what placing its last piece did, in `effects`, 0 if not known yet. */
+  let effectsAt = new Int32Array(TAKEN);
 
   let piecesUsed = 0;
   let pieces = new Float64Array(PARTS);
@@ -118,12 +115,12 @@ export function createBoards(
       pieceCounts = roomFor(pieceCounts, boards);
       piecesAt = roomFor(piecesAt, boards);
       listAt = roomFor(listAt, boards * KINDS);
-      effectsAt = roomFor(effectsAt, boards * VARIANTS);
+      effectsAt = roomFor(effectsAt, boards * TAKEN);
     }
     hatches.fill(UNKNOWN, board * stages, boards * stages);
     contracts.fill(UNKNOWN, board * TAKEN, boards * TAKEN);
     listAt.fill(0, board * KINDS, boards * KINDS);
-    effectsAt.fill(0, board * VARIANTS, boards * VARIANTS);
+    effectsAt.fill(0, board * TAKEN, boards * TAKEN);
     return board;
   }
 
@@ -175,8 +172,7 @@ export function createBoards(
   function findHatches(board: number, stage: number): number {
     let sealable = 0;
     for (let i = piecesAt[board]! * PARTS, end = i + pieceCounts[board]! * PARTS; i < end; i += PARTS) {
-      const chance = pieces[i + Open.Chance]!;
-      if (chance > 0) sealable += parts.sealWorth(chance, pieces[i + Open.Points]!, pieces[i + Open.Coins]!, stage);
+      if (pieces[i + Open.Chance]! > 0) sealable += parts.sealWorth(pieces, i, stage);
     }
     return parts.hatchWorth(open[board]!, sealable, stage);
   }
@@ -331,15 +327,15 @@ export function createBoards(
     const board = s[player + BOARD]!;
     const spot = spotOf(board, shape, action);
     let next = spots[spot]!;
-    const variant = takenOf(s) | (s[REACTOR_USED]! << 3);
-    if (next < 0 || effectsAt[next * VARIANTS + variant] === 0) {
+    const variant = takenOf(s);
+    if (next < 0 || effectsAt[next * TAKEN + variant] === 0) {
       expand(s, player, board);
       after.set(before);
       place(rules, after, mine, shape, action);
       if (next < 0) next = spots[spot] = boardOf(after, mine);
-      effectsAt[next * VARIANTS + variant] = addEffects();
+      effectsAt[next * TAKEN + variant] = addEffects();
     }
-    const at = effectsAt[next * VARIANTS + variant]!;
+    const at = effectsAt[next * TAKEN + variant]!;
     for (let i = at + 1, end = i + 2 * effects[at]!; i < end; i += 2) {
       const offset = effects[i]!;
       s[offset < 0 ? ~offset : player + offset]! += effects[i + 1]!;

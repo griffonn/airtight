@@ -6,7 +6,7 @@ import { lowestBit, nthBit, popCount } from './geometry/bits.ts';
 import { legalColumns, originWindow, unwrapOrigin } from './geometry/placement.ts';
 import { MAX_PIECES, MIN_X, MIN_Y, pieceCount, pieceShape, placePiece } from './geometry/station.ts';
 import {
-  ACTED, ACTIONS_LEFT, AGE, AIRTIGHT_MODULES, COINS, FREE_TUBES, OF_TYPE, playerAt, REACTOR_USED,
+  ACTED, ACTIONS_LEFT, AGE, AIRTIGHT_MODULES, COINS, FREE_TUBES, OF_TYPE, playerAt,
   SEAT, SHELF, SLOTS, STATION, TAGS, TUBE_BOUGHT, type Rules,
 } from './layout.ts';
 import { MODULE_SHAPES, moduleOfShape, TUBE_SHAPES, TUBES } from './pieces.ts';
@@ -19,7 +19,6 @@ export function startTurn(s: Int32Array, seat: number): void {
   s[ACTIONS_LEFT] = 1;
   s[ACTED] = 0;
   s[TUBE_BOUGHT] = 0;
-  s[REACTOR_USED] = 0;
 }
 
 /** Runs the pricing rule, leaving every seat's gain in rules.gains, and returns the buyer's, bounty included. */
@@ -117,7 +116,7 @@ export function seal(rules: Rules, s: Int32Array, player: number, shape: number)
   const module = moduleOfShape(shape);
   if (module < 0) return;
   s[player + AIRTIGHT_MODULES]!++;
-  AIRTIGHT_BONUS[rules.moduleType[module] as ModuleType](rules, s, player, rules.orientations.hatchCount[shape * 8]!);
+  AIRTIGHT_BONUS[rules.moduleType[module] as ModuleType](rules, s, player, shape);
 }
 
 /** Places a piece of a player and resolves it: airtight bonuses, then contracts. */

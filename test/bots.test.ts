@@ -167,7 +167,7 @@ describe('obvious positions', () => {
 
   it('buys the clearly better room', () => {
     for (let slot = 0; slot < 5; slot++) {
-      const cards = [0, 1, 2, 3, 4].map((i) => card(ModuleType.Quarters, ['##'], '00W 10E', i === slot ? 12 : 1));
+      const cards = [0, 1, 2, 3, 4].map((i) => card(ModuleType.Quarters, ['##'], '00W 10E', i === slot ? 15 : 1));
       const { engine, state } = table(cards);
       sameTags(engine, state);
       playTurn(engine, state, bot);
@@ -177,7 +177,7 @@ describe('obvious positions', () => {
 
   it('closes the last hatch of an engine when it can', () => {
     // An engine with one hatch left open once placed, and a one-hatch tank that can go on it or elsewhere.
-    const engineCard = card(ModuleType.Engine, ['##'], '00W 10E', 9);
+    const engineCard = { ...card(ModuleType.Engine, ['##'], '00W 10E', 9), exhaust: 2 } as const;
     const tank = card(ModuleType.Tank, ['##'], '00W', 6);
     const dull = card(ModuleType.Garden, ['###', '###'], '00W', -20);
     const { engine, state } = table([engineCard, tank, dull, dull, dull], { deckPerPlayer: 1, startCoins: 20 });

@@ -3,23 +3,23 @@
  * it thinks about, and making a placement costs several times as much as looking at what it touches.
  *
  * The answer is exactly the estimate's after the engine's `place`: sums run in the same order. Where a contract might be
- * completed, the engine is asked.
+ * completed or quarters get a shorter way to the hub, the engine is asked.
  */
-import { Fact, FACTS, Open, type Estimate } from '../bots/estimate.ts';
+import { Fact, FACTS, Open, OPEN_PARTS, type Estimate } from '../bots/estimate.ts';
 import { lowestBit, popCount, rotateLeft } from '../engine/geometry/bits.ts';
 import { DX, DY, HALO_ROWS, MAX_CELLS, MAX_HATCHES, MAX_SIZE } from '../engine/geometry/orientations.ts';
 import {
-  blockedHatches, CLOSED, MAX_PIECES, OCCUPIED, pieceAt, pieceCount, pieceOrientation, pieceShape, pieceX, pieceY,
-  touchingPieces, unmetHatches, WANTED,
+  blockedHatches, CLOSED, MAX_PIECES, OCCUPIED, pieceAt, pieceCount, pieceShape, touchingPieces, unmetHatches,
+  WANTED,
 } from '../engine/geometry/station.ts';
 import { actionOrientation, actionX, actionY, Contract, ModuleType, type Action, type State } from '../engine/index.ts';
 import {
-  ACTIONS_LEFT, AIRTIGHT_MODULES, COMPLETED, CONTRACT, CONTRACTS_IN_PLAY, OF_TYPE, REACTOR_USED, STATION, TYPES,
+  ACTIONS_LEFT, AIRTIGHT_MODULES, COMPLETED, CONTRACT, CONTRACTS_IN_PLAY, OF_TYPE, STATION, TYPES,
   type Rules,
 } from '../engine/layout.ts';
 import { BREATH } from '../engine/contracts.ts';
 import { moduleOfShape } from '../engine/pieces.ts';
-import { airtightPoints, countAround, countIcons, linkedThrough, scorePiece } from '../engine/scoring.ts';
+import { countIcons, linkedThrough, quietPoints, scorePiece, walkToHub } from '../engine/scoring.ts';
 import { place, seal } from '../engine/turn.ts';
 
 export interface Probe {
@@ -52,7 +52,7 @@ export function createProbe(rules: Rules, estimate: Estimate, player: number, si
   const types = new Int32Array(MAX_PIECES); // -1 for the hub and tubes
   const unmets = new Int32Array(MAX_PIECES);
   const empties = new Int32Array(MAX_PIECES); // of the unmet hatches, those facing a cell that can be built on
-  const arounds = new Int32Array(MAX_PIECES);
+  const walks = new Int32Array(MAX_PIECES); // modules between it and the hub
   const hugs = new Int32Array(MAX_PIECES); // modules touching it
   const seals = new Float64Array(MAX_PIECES); // the estimate's sealWorth
   const reach = new Int32Array(2 * MAX_PIECES); // two words each: the pieces it is linked to
@@ -67,11 +67,11 @@ export function createProbe(rules: Rules, estimate: Estimate, player: number, si
   const met = new Int32Array(MAX_PIECES);
   const kept = new Float64Array(MAX_PIECES); // of `seals`
 
-  const one = new Float64Array(4);
+  const one = new Float64Array(OPEN_PARTS);
   const facts = new Int32Array(FACTS);
 
-  const sealWorth = () =>
-    one[Open.Chance]! > 0 ? parts.sealWorth(one[Open.Chance]!, one[Open.Points]!, one[Open.Coins]!, stage) : 0;
+  const sealWorth = () => (one[Open.Chance]! > 0 ? parts.sealWorth(one, 0, stage) : 0);
+  const quiet = (type: number, rooms: number) => (type === ModuleType.Quarters ? quietPoints(rooms) : 0);
 
   function aim(before: State, forSeat: number): void {
     s = before;
@@ -90,6 +90,7 @@ export function createProbe(rules: Rules, estimate: Estimate, player: number, si
       low |= a;
       high |= b;
     }
+    walkToHub(s, station, walks);
     for (let piece = 0; piece < count; piece++) {
       const shape = pieceShape(s, station, piece);
       const module = moduleOfShape(shape);
@@ -101,7 +102,6 @@ export function createProbe(rules: Rules, estimate: Estimate, player: number, si
       types[piece] = type;
       unmets[piece] = unmetHatches(s, station, piece);
       empties[piece] = one[Open.Hatches]!;
-      arounds[piece] = module < 0 ? 0 : countAround(rules, s, station, piece, type);
       seals[piece] = sealWorth();
       linkedThrough(s, station, piece, reached);
       reach[2 * piece] = reached[0]!;
@@ -114,20 +114,6 @@ export function createProbe(rules: Rules, estimate: Estimate, player: number, si
       const same = player + OF_TYPE + 2 * type;
       if ((nextLow & s[same]!) | (nextHigh & s[same + 1]!)) pair = 1;
     }
-  }
-
-  /** Cells next to `piece` that a piece with this record at (x, y) would take. */
-  function taken(piece: number, record: number, x: number, y: number): number {
-    const other = shapes[piece]! * 8 + pieceOrientation(s, station, piece);
-    const left = (pieceX(s, station, piece) - 1) & 31;
-    const top = pieceY(s, station, piece) - 1;
-    let cells = 0;
-    for (let r = 0; r < table.height[record]!; r++) {
-      const row = (y + r - top) & 31;
-      if (row >= table.height[other]! + 2) continue;
-      cells += popCount(rotateLeft(table.halo[other * HALO_ROWS + row]!, left) & rotateLeft(table.rows[record * MAX_SIZE + r]!, x));
-    }
-    return cells;
   }
 
   /**
@@ -209,13 +195,11 @@ export function createProbe(rules: Rules, estimate: Estimate, player: number, si
     }
 
     let touching = 0;
-    let free = 0;
     let low = 0;
     let high = 0;
     for (let r = 0; r < height + 2; r++) {
       const occupied = s[station + OCCUPIED + ((y - 1 + r) & 31)]!;
       const ring = rotateLeft(table.halo[record * HALO_ROWS + r]!, (x - 1) & 31);
-      if (type === ModuleType.Garden) free += popCount(ring & ~occupied);
       for (let near = ring & occupied; near !== 0; near &= near - 1) {
         const piece = pieceAt(s, station, lowestBit(near), (y - 1 + r) & 31);
         const bit = 1 << (piece & 31);
@@ -233,6 +217,8 @@ export function createProbe(rules: Rules, estimate: Estimate, player: number, si
     let sealed = 0;
     let linkLow = 0;
     let linkHigh = 0;
+    let walk = MAX_PIECES; // modules between the new piece and the hub
+    let farthest = 0; // of the pieces it links to
     for (let i = 0; i < touching; i++) {
       const piece = touched[i]!;
       const cover = covered[piece]!;
@@ -241,6 +227,8 @@ export function createProbe(rules: Rules, estimate: Estimate, player: number, si
       hatches -= cover;
       if (meets > 0) {
         links++;
+        walk = Math.min(walk, walks[piece]! + (types[piece]! < 0 ? 0 : 1));
+        farthest = Math.max(farthest, walks[piece]!);
         if (types[piece]! < 0) {
           linkLow |= reach[2 * piece]!;
           linkHigh |= reach[2 * piece + 1]!;
@@ -257,16 +245,14 @@ export function createProbe(rules: Rules, estimate: Estimate, player: number, si
         if (its === type) same++;
         if (hugs[piece]! + 1 > most) most = hugs[piece]! + 1;
       }
-      let around = arounds[piece]!;
-      if (its === ModuleType.Quarters) around++;
-      else if (its === ModuleType.Garden) around -= taken(piece, record, x, y);
       const left = unmets[piece]! - meets;
-      score += airtightPoints(left, around) - airtightPoints(unmets[piece]!, arounds[piece]!);
+      const nights = quiet(its, walks[piece]!);
       if (left === 0 && meets > 0) {
+        score += nights;
         seal(rules, after, player, shapes[piece]!);
         sealed++;
       }
-      parts.openShape(shapes[piece]!, left, empties[piece]! - cover, around, one);
+      parts.openShape(shapes[piece]!, left, empties[piece]! - cover, nights, one);
       seals[piece] = sealWorth();
     }
 
@@ -275,13 +261,14 @@ export function createProbe(rules: Rules, estimate: Estimate, player: number, si
 
     seals[count] = 0;
     if (module >= 0) {
-      const around = type === ModuleType.Quarters ? touching : free;
-      score += rules.modulePoints[module]! + airtightPoints(unmet, around);
+      const nights = quiet(type, walk);
+      score += rules.modulePoints[module]!;
       if (unmet === 0) {
+        score += nights;
         seal(rules, after, player, shape);
         sealed++;
       }
-      parts.openShape(shape, unmet, empty, around, one);
+      parts.openShape(shape, unmet, empty, nights, one);
       seals[count] = sealWorth();
       if (modules > most) most = modules;
     }
@@ -289,13 +276,13 @@ export function createProbe(rules: Rules, estimate: Estimate, player: number, si
     for (let piece = 0; piece <= count; piece++) sealable += seals[piece]!;
     for (let i = 0; i < touching; i++) seals[touched[i]!] = kept[i]!;
 
-    const contracts = contractsAfter(type, links, same, most);
+    const shortcut = ofType[ModuleType.Quarters]! > 0 && farthest > walk + (module < 0 ? 0 : 1);
+    const contracts = shortcut ? -1 : contractsAfter(type, links, same, most);
     const result = contracts < 0 ? 0 : parts.total(
       after, player, seat, stage, score, demand, parts.hatchWorth(hatches, sealable, stage), contracts);
     if (sealed > 0) {
       for (let i = player; i < player + OF_TYPE; i++) after[i] = s[i]!;
       after[ACTIONS_LEFT] = s[ACTIONS_LEFT]!;
-      after[REACTOR_USED] = s[REACTOR_USED]!;
     }
     return contracts < 0 ? tryIt(shape, action, demand) : result;
   }

@@ -141,16 +141,3 @@ export function placePiece(
   grow(s, base + MIN_Y, oy, oy + height - 1);
   return done;
 }
-
-/** Distinct empty cells sharing an edge with a piece. */
-export function emptyNeighbourCells(s: Int32Array, base: number, table: Orientations, piece: number): number {
-  const record = pieceShape(s, base, piece) * 8 + pieceOrientation(s, base, piece);
-  const x = pieceX(s, base, piece);
-  const y = pieceY(s, base, piece);
-  let cells = 0;
-  for (let r = 0, end = table.height[record]! + 2; r < end; r++) {
-    const halo = rotateLeft(table.halo[record * HALO_ROWS + r]!, (x - 1) & 31);
-    cells += popCount(halo & ~s[base + OCCUPIED + ((y - 1 + r) & 31)]!);
-  }
-  return cells;
-}

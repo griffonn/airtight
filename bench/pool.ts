@@ -3,7 +3,7 @@ import { Worker, parentPort, isMainThread } from 'node:worker_threads';
 import { createEngine, defaultConfig, type Config, type Engine } from '../src/engine/index.ts';
 import { createBot, type Bot, type Weights } from '../src/bots/index.ts';
 import { playDeal, type DealResult } from '../src/bots/match.ts';
-import { MODULES } from '../src/deck/modules.ts';
+import { MODULES } from '../src/deck/station/index.ts';
 
 export interface Seat {
   readonly bot: string;

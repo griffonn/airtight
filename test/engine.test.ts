@@ -113,7 +113,7 @@ describe('setup', () => {
   it('gives each player a hub and 10 coins and puts the first five cards on the shelf', () => {
     const t = game([], { players: 3 });
     expect(t.view.players).toEqual(Array(3).fill({
-      coins: 10, freeTubes: 0, contractPoints: [0, 0, 0],
+      coins: 10, freeTubes: 0, tomatoes: 0, contractPoints: [0, 0, 0],
       pieces: [{ kind: 'hub', def: 0, orientation: 0, x: 15, y: 15, airtight: false }],
     }));
     expect(t.view.shelf).toEqual([0, 1, 2, 3, 4].map((module) => ({ module, age: 0 })));
@@ -298,11 +298,11 @@ describe('Stake', () => {
   });
 
   it('does not let engine coins pay for the purchase that earns them', () => {
-    const engine = mod(EngineType, ['##'], '10E');
+    const engine = mod(EngineType, ['##'], '10E', { exhaust: Side.S });
     const t = game([engine], { config: { startCoins: 3 } }).tag([2, 1, 3, 4, 5], [2, 1, 3, 4, 5]);
     expect(t.engine.isLegal(t.state, buy(0, WEST))).toBe(false);
     const u = game([engine], { config: { startCoins: 4 } }).tag([2, 1, 3, 4, 5], [2, 1, 3, 4, 5]).do(buy(0, WEST));
-    expect(u.player(0).coins).toBe(2);
+    expect(u.player(0).coins).toBe(6);
   });
 });
 
@@ -428,7 +428,7 @@ describe('tubes', () => {
 
 describe('airtight modules', () => {
   it('pay all at once when one placement completes several', () => {
-    const t = game([westPart(EngineType), southPart(Tank), cornerPart(Reactor)], { config: { startCoins: 100 } });
+    const t = game([{ ...westPart(EngineType), exhaust: Side.N }, southPart(Tank), cornerPart(Reactor)], { config: { startCoins: 100 } });
     t.tag().do(buy(0, WEST), END_TURN).scavengeAndEnd();
     t.tag();
     if (t.view.seat !== 0) t.scavengeAndEnd();
@@ -441,7 +441,7 @@ describe('airtight modules', () => {
     const age = t.view.shelf[2]!.age;
     t.do(buy(2, CORNER));
     expect(t.player(0).pieces.slice(1).map((p) => p.airtight)).toEqual([true, true, true]);
-    expect(t.player(0).coins).toBe(before - price + age + 4);
+    expect(t.player(0).coins).toBe(before - price + age + 6);
     expect(t.player(0).freeTubes).toBe(1);
     expect(t.view.actionsLeft).toBe(1);
   });
@@ -451,12 +451,14 @@ describe('airtight modules', () => {
     expect(t.view.seat).toBe(1);
   });
 
-  it('give one extra action per turn however many reactors', () => {
+  it('give an extra action for every reactor, also in the same turn', () => {
     const t = game([mod(Reactor, ['##'], '10E'), mod(Reactor, ['##'], '00N')]).tag();
     t.do(buy(0, WEST));
     expect(t.view).toMatchObject({ actionsLeft: 1, mayEndTurn: true });
     expect(t.legal()).toEqual(expect.arrayContaining([SCAVENGE, END_TURN]));
     t.do(buy(1, SOUTH));
+    expect(t.view.actionsLeft).toBe(1);
+    t.do(SCAVENGE);
     expect(t.view.actionsLeft).toBe(0);
     t.do(END_TURN);
     expect(t.view.seat).toBe(1);
@@ -590,21 +592,57 @@ describe('final score', () => {
     const quarters = mod(Quarters, ['##'], '10E', { points: 4, icons: { points: 2, by: 'touch', types: [Garden] } });
     const garden = mod(Garden, ['##'], '00N', { points: 7, icons: { points: -2, by: 'touch', types: [Quarters] } });
     const t = game([quarters, garden], { deal: { demand: [Quarters, Reactor] } }).tag().do(buy(0, WEST));
-    // Airtight quarters touching only the hub.
-    expect(t.engine.scores(t.state)[0]).toMatchObject({ printed: 4, quarters: 1, demand: 4, coins: 2, neighbours: 0 });
+    // Airtight quarters right at the hub.
+    expect(t.engine.scores(t.state)[0]).toMatchObject({ printed: 4, quarters: 0, demand: 4, coins: 2, neighbours: 0 });
     t.do(END_TURN).scavengeAndEnd().tag();
     if (t.view.seat !== 0) t.scavengeAndEnd();
     t.do(buy(1, SOUTH));
     const score = t.engine.scores(t.state)[0]!;
     // They do not touch each other: the quarters end at column 14, the garden starts at 15 one row below.
     expect(score.neighbours).toBe(0);
-    expect(score.quarters).toBe(1);
-    // Cells around the airtight garden: (14,17), (17,17), (15,18), (16,18).
-    expect(score.gardens).toBe(4);
+    expect(score.quarters).toBe(0);
+    expect(score.gardens).toBe(1);
     expect(score.total).toBe(Object.values({ ...score, total: 0 }).reduce((a, b) => a + b, 0));
     const totals = new Int32Array(2);
     t.engine.totals(t.state, totals);
     expect(totals[0]).toBe(score.total);
+  });
+
+  it('pays 2 points per module between airtight quarters and the hub, by the shortest way', () => {
+    const hall = mod(Tank, ['##'], '00W 10E');
+    const bunk = mod(Quarters, ['##'], '00W 10E');
+    const t = game([hall, hall, hall, hall, bunk], { config: { startCoins: 200 } });
+    const quarters = () => t.engine.scores(t.state)[0]!.quarters;
+    // A row going west, with the quarters last, and a tube at its end.
+    for (let slot = 0; slot < 5; slot++) {
+      t.tag();
+      if (t.view.seat !== 0) t.scavengeAndEnd();
+      t.do(buy(slot, [13 - 2 * slot, 15]));
+      expect(quarters()).toBe(0);
+      if (slot < 4) t.do(END_TURN);
+      if (t.view.phase === Phase.Turn && t.view.seat !== 0) t.scavengeAndEnd();
+    }
+    t.do(tubeAction(TubeShape.Crossing, 0, 4, 15));
+    expect(quarters()).toBe(6);
+  });
+
+  it('grows a tomato a round on airtight gardens, up to one more than their hatches', () => {
+    const t = game([mod(Garden, ['##'], '10E'), mod(Garden, ['##'], '00N 10E')], { config: { startCoins: 100 } });
+    const tomatoes: number[] = [];
+    t.tag().do(buy(0, WEST));
+    expect(t.player(0).tomatoes).toBe(1);
+    for (let round = 0; round < 6; round++) {
+      while (t.view.phase === Phase.Turn) {
+        if (round === 1 && t.view.seat === 0) t.do(buy(1, SOUTH), tubeAction(TubeShape.Crossing, 0, 17, 17), END_TURN);
+        else if (t.view.mayEndTurn) t.do(END_TURN);
+        else t.scavengeAndEnd();
+      }
+      tomatoes.push(t.player(0).tomatoes);
+      t.tag();
+    }
+    // The first garden stops at 2, the second starts a round later and stops at 3.
+    expect(tomatoes).toEqual([2, 4, 5, 5, 5, 5]);
+    expect(t.engine.scores(t.state)[0]!.gardens).toBe(5);
   });
 
   it('scores named neighbours once per distinct touching module', () => {

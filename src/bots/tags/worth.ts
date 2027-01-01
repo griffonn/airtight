@@ -1,7 +1,7 @@
 /** What each room on the shelf is worth to each player, price left aside: the best placement's gain in the estimate. */
 import { actionKind, ActionKind, actionSlot, Phase, type State } from '../../engine/index.ts';
 import {
-  ACTED, ACTIONS_LEFT, AGE, PHASE, REACTOR_USED, SEAT, SLOTS, TAGS, TUBE_BOUGHT,
+  ACTED, ACTIONS_LEFT, AGE, PHASE, SEAT, SLOTS, TAGS, TUBE_BOUGHT,
 } from '../../engine/layout.ts';
 import type { Context } from '../bot.ts';
 import type { Estimate } from '../estimate.ts';
@@ -39,7 +39,7 @@ export function roomWorth(context: Context, seen: State, estimate: Estimate): Fl
     turn[PHASE] = Phase.Turn;
     turn[SEAT] = seat;
     turn[ACTIONS_LEFT] = 1;
-    turn[ACTED] = turn[TUBE_BOUGHT] = turn[REACTOR_USED] = 0;
+    turn[ACTED] = turn[TUBE_BOUGHT] = 0;
     turn.fill(0, AGE, AGE + SLOTS);
     turn.fill(0, TAGS, TAGS + 4 * SLOTS);
     const before = estimate.value(turn, seat);

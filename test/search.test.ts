@@ -112,7 +112,7 @@ describe('the compact game', () => {
         let sum = 0;
         for (let piece = 1; piece < pieceCount(state, player + STATION); piece++) sum += scorePiece(rules, state, player, piece);
         scoreStation(rules, state, seat, out);
-        expect(sum).toBe(out[Part.Printed]! + out[Part.Neighbours]! + out[Part.Quarters]! + out[Part.Gardens]!);
+        expect(sum).toBe(out[Part.Printed]! + out[Part.Neighbours]! + out[Part.Quarters]!);
       }
     }
   });
