@@ -6,7 +6,7 @@ const { Reactor } = ModuleType;
 /** Rectangles, drums, horseshoes and wedges. The station runs through every one: hatches sit on two opposite sides. */
 export const ROOMS: readonly ModuleDef[] = [
   room(Reactor, 'Jump-Started Battery', ['##'], '00W 10E', 3, link(2, ModuleType.Engine)),
-  room(Reactor, 'Blown Fuse', ['###'], '10N 10S', 5, touch(-1, ModuleType.Quarters, ModuleType.Engine, ModuleType.Reactor)),
+  room(Reactor, 'Blown Fuse', ['###'], '10N 10S', 6, touch(-1, ModuleType.Quarters, ModuleType.Engine, ModuleType.Reactor)),
   room(Reactor, 'Salvaged Truss', ['####'], '00W 30E', 4, link(3, ModuleType.Garden)),
   room(Reactor, 'Chipped Doorstop', ['.#.', '###'], '01W 21E', 5),
   room(Reactor, 'Daisy-Chained Power Strip', ['##', '##'], '00N 10N 01S 11S', 5, link(1, ModuleType.Quarters, ModuleType.Garden, ModuleType.Engine)),
@@ -15,7 +15,7 @@ export const ROOMS: readonly ModuleDef[] = [
   room(Reactor, 'Extension Cord Junction', ['###', '###', '###'], '00W 02W 21E', 4, link(2, ModuleType.Quarters, ModuleType.Engine)),
   room(Reactor, 'Secondhand Pyramid', ['..#..', '.###.', '#####'], '20N 02W 42E', 6),
   room(Reactor, 'Overwound Electromagnet', ['#####', '#####'], '00N 40N 21S', 7, touch(-2, ModuleType.Quarters, ModuleType.Engine)),
-  room(Reactor, 'Dented Pressure Cooker', ['.###.', '#####', '#####', '.###.'], '20N 13S 33S', 8, touch(1, ModuleType.Tank)),
+  room(Reactor, 'Dented Pressure Cooker', ['.###.', '#####', '#####', '.###.'], '20N 13S 33S', 7, touch(1, ModuleType.Tank)),
   room(Reactor, 'Bargain Bin Tokamak', ['#....#', '#....#', '######', '######'], '00E 50W 03W 53E', 7),
   room(Reactor, 'Gold Foil Drum', ['.####.', '######', '######', '.####.'], '10N 40N 13S 43S', 8, touch(1, ModuleType.Garden)),
   room(Reactor, 'Leaky Radiator', ['####', '####', '####', '####', '####'], '00W 04W 32E', 6, touch(1, ModuleType.Garden, ModuleType.Tank)),

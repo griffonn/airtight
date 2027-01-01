@@ -18,6 +18,6 @@ export const ROOMS = [
   room(Tank, 'Surplus Pressure Cooker', ['.##.', '####', '####', '.##.'], '02S 32S', 7),
   room(Tank, 'Bulk Slurry Drum', ['.###.', '#####', '#####', '.###.'], '13S 33S', 8, link(1, ModuleType.Engine, ModuleType.Reactor)),
   room(Tank, 'Double-Wide Slosh', ['###', '###', '###', '###', '###', '###'], '00W 05W', 8, touch(-1, ModuleType.Quarters, ModuleType.Engine)),
-  room(Tank, 'Condemned Grain Silo', ['.##.', '####', '####', '####', '####', '.##.'], '01W 04W', 9, link(1, ModuleType.Quarters, ModuleType.Garden, ModuleType.Engine)),
-  room(Tank, 'The Mother Load', ['####', '####', '####', '####', '####', '####'], '05S 35S', 8, link(1, ModuleType.Quarters, ModuleType.Engine, ModuleType.Reactor)),
+  room(Tank, 'Condemned Grain Silo', ['.##.', '####', '####', '####', '####', '.##.'], '01W 04W', 8, link(1, ModuleType.Quarters, ModuleType.Garden, ModuleType.Engine)),
+  room(Tank, 'The Mother Load', ['####', '####', '####', '####', '####', '####'], '05S 35S', 7, link(1, ModuleType.Quarters, ModuleType.Engine, ModuleType.Reactor)),
 ];
