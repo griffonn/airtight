@@ -12,7 +12,7 @@ are well advanced. A first playable browser UI exists** (2027-01-01), with plain
 | Rules engine | Works, in TypeScript. Not compiled to WASM |
 | Computer players | Greedy and search (MCTS) bots, built for balance testing |
 | Balance | Measured by bots only; **not yet measured under the new turn order** |
-| Playable app | First version in `src/web/`: no server, everything runs in the browser |
+| Playable app | First version in `src/web/`: no server, everything runs in the browser. See below |
 | Art, 3D, animation, sound | **Not started** |
 | Multiplayer | Pass one device around, and bots (easy, normal, hard). Online: **not started** |
 
@@ -25,6 +25,23 @@ are well advanced. A first playable browser UI exists** (2027-01-01), with plain
 - A room with all hatches connected is sealed and pays a bonus by type: quarters (points for the distance to the hub),
   garden (tomatoes), tank (a free tube), engine (coins), reactor (an extra action).
 - Points come from rooms, neighbour icons, contracts, demanded types, bonuses and coins.
+
+## The browser UI
+
+Vanilla TypeScript and SVG, built with Vite, no framework. The engine runs in the page, bots in a web worker, and the
+saved game is in `localStorage`. `pnpm dev` runs it; `pnpm build` writes static files to `dist/` (serve them: opening
+`index.html` from disk does not work).
+
+| Part of `src/web/` | Does |
+|---|---|
+| `core/` | the contract (`types.ts`), the game controller (`game.ts`), bots, save, shared geometry and texts |
+| `board/` | the station: placing, previews, zoom, marks on what a rival placed on their last building turn |
+| `play/` | shelf, price tags, turn actions, pass-the-device screen |
+| `info/` | setup, players, contracts, log, rules screen, end scores |
+
+The controller is covered by `test/web/`. The screens were checked only by scripted play and screenshots.
+
+Working order from the owner: a playable interface with good UX first; **visuals later**.
 
 ## Turn order: built, not yet measured
 
@@ -58,11 +75,15 @@ first; teaching them that is how to test stalling.
 ## Open tasks
 
 **Finish the rules**
+- **Decided, not done:** a bought tube should take the turn's action (free tubes stay free). To be done in a separate
+  session. The engine already supports it (`tubeTakesAction`). It needs: the default, `rules/v1.md`, the UI's tube texts
+  and preview, a clear message for saved games that no longer replay, retuning and measuring. An earlier trial
+  (`research/11-tube-price-and-action.md`) found strong bots then almost stop buying tubes, and fewer rooms get sealed.
 - Retune and measure under the new turn order (above).
 - Small point changes to the outlying rooms.
 - Play with people: fun, clarity, game length, stalling, whether secret tagging every round drags.
 
-**Make it a game** (none started; order is a suggestion)
+**Make it a game** (order is a suggestion)
 - Play the browser version and fix what feels wrong. Run it with `pnpm dev`; `pnpm build` writes static files to `dist/`.
 - Known gaps: labels are tiny on large fitted stations (zoom in to read them); the phone layout is
   one long page; every turn needs End turn (kept so that Undo works).
@@ -79,7 +100,7 @@ first; teaching them that is how to test stalling.
 
 ## Working notes
 
-- Checks: `pnpm typecheck`, `pnpm test`.
+- Checks: `pnpm typecheck`, `pnpm test`, `pnpm build`.
 - Use the search bot (MCTS) for balance decisions. Compare rules on the same deals, and do not draw causes from
   comparing long games with short ones: length depends on how a game went.
 - The owner decides rule changes. Reply in English, plainly and briefly, and push back where something seems wrong.
