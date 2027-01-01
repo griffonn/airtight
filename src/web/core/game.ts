@@ -33,6 +33,8 @@ interface Mark {
   readonly actions: number;
   readonly log: number;
   readonly sealedAt: readonly ReadonlyMap<number, number>[];
+  readonly latest: readonly (readonly number[])[];
+  readonly placing: boolean;
 }
 
 export function createGame(setup: Setup, options: GameOptions): Game {
@@ -48,6 +50,9 @@ export function createGame(setup: Setup, options: GameOptions): Game {
   /** Per seat: piece index of an airtight garden -> the round it was sealed in. */
   let sealedAt: Map<number, number>[] = setup.seats.map(() => new Map());
   let undoStack: Mark[] = [];
+  let latest: (readonly number[])[] = setup.seats.map(() => []);
+  /** Whether the turn in progress has placed a piece. */
+  let placing = false;
   const listeners = new Set<() => void>();
   const legalBuffer = new Int32Array(engine.maxActions);
   const kindOf = (seat: number): SeatKind => setup.seats[seat]!.kind;
@@ -96,6 +101,7 @@ export function createGame(setup: Setup, options: GameOptions): Game {
       contracts: deal.contracts,
       demand: deal.demand,
       tomatoes: tomatoes(view),
+      latest: [...latest],
       log: [...log],
       canUndo: now === 'turn' && undoStack.length > 0,
     };
@@ -142,7 +148,11 @@ export function createGame(setup: Setup, options: GameOptions): Game {
       say(round, actor, `placed a tube: ${TUBE_NAMES[actionSlot(action)]!.toLowerCase()} (${free ? 'free' : `${config.tubeCost} coins`})`);
     }
 
+    if (action === END_TURN) placing = false;
     if (kind === ActionKind.Buy || kind === ActionKind.Tube) {
+      // The new piece comes last; the first of a turn replaces what the seat placed before.
+      latest[actor] = [...(placing ? latest[actor]! : []), before.players[actor]!.pieces.length];
+      placing = true;
       after.players[actor]!.pieces.forEach((piece, i) => {
         if (!piece.airtight || before.players[actor]!.pieces[i]?.airtight) return;
         const def = config.modules[piece.def]!;
@@ -218,7 +228,7 @@ export function createGame(setup: Setup, options: GameOptions): Game {
       else {
         const copy = engine.allocState();
         engine.copy(copy, state);
-        undoStack.push({ state: copy, actions: actions.length, log: log.length, sealedAt: sealedAt.map((m) => new Map(m)) });
+        undoStack.push({ state: copy, actions: actions.length, log: log.length, sealedAt: sealedAt.map((m) => new Map(m)), latest: [...latest], placing });
       }
       step(action);
       changed();
@@ -230,6 +240,8 @@ export function createGame(setup: Setup, options: GameOptions): Game {
       actions.length = mark.actions;
       log.length = mark.log;
       sealedAt = mark.sealedAt.map((m) => new Map(m));
+      latest = [...mark.latest];
+      placing = mark.placing;
       changed();
     },
     ready() {

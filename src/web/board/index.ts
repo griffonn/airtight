@@ -44,7 +44,7 @@ const KEY_HTML = `
   <div><i class="swatch exhaust"></i> exhaust: stays empty for good</div>
   <div><i class="swatch airtight"></i> ✔ airtight room</div>
   <div><i class="swatch spot"></i> where the held piece fits</div>
-  <div><i class="swatch latest"></i> LATEST: the room a rival built last</div>
+  <div><i class="swatch latest"></i> LATEST: what a rival placed on their last building turn</div>
   <div>Room: name, type · printed points, icons: +points for each other ${TYPE_NAMES.map((n, t) => `<b class="chip-html" style="background:${TYPE_COLOURS[t]}">${n[0]}</b> ${n}`).join(' ')} that is linked (hatches, also via tubes and hub) or touching (L / T on narrow rooms).</div>
   <div class="dim">+ and − buttons, wheel or pinch: zoom. Drag: pan. Holding a piece: R or right click rotates, F flips, Esc puts it down.</div>`;
 
@@ -251,9 +251,12 @@ export const mountBoard: Mount = (el, ui) => {
     }
     spotsLayer.innerHTML = cellsSvg(cells.values(), 'spot');
 
-    // Pieces are in placement order, so a rival's last room is the latest they built.
-    const latest = seat === snap.viewer ? undefined : station.pieces.findLast((p) => p.piece.kind === 'module');
-    if (latest) piecesLayer.insertAdjacentHTML('beforeend', latestSvg(latest));
+    if (seat !== snap.viewer) {
+      const placed = snap.latest[seat]!.map((i) => station.pieces[i]!);
+      // One badge is enough: on the last room, or on the last tube if they built no room.
+      const named = placed.findLast((p) => p.piece.kind === 'module') ?? placed.at(-1);
+      piecesLayer.insertAdjacentHTML('beforeend', placed.map((p) => latestSvg(p, p === named)).join(''));
+    }
   }
 
   function drawBar(): void {

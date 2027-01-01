@@ -42,6 +42,8 @@ export interface Snapshot {
   /** tomatoes[seat][pieceIndex]: tomatoes on that airtight garden; 0 for every other piece. */
   readonly tomatoes: readonly (readonly number[])[];
   readonly log: readonly LogEntry[];
+  /** latest[seat]: indices of the pieces placed on that seat's most recent turn that placed any. */
+  readonly latest: readonly (readonly number[])[];
   readonly canUndo: boolean;
 }
 

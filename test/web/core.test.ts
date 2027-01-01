@@ -66,6 +66,38 @@ describe('the game controller', () => {
     }
   }, 60_000);
 
+  it('remembers what each seat placed on its last building turn', () => {
+    const setup = { seats: [{ name: 'A', kind: 'human' as const }, { name: 'B', kind: 'human' as const }], seed: 5 };
+    const game = createGame(setup, { bot: async (r) => choose(r) });
+    const find = (kind: number) => game.snapshot().legal.find((a) => actionKind(a) === kind)!;
+    const tag = () => {
+      for (let i = 0; i < 2; i++) {
+        game.ready();
+        game.submitTags([1, 2, 3, 4, 5]);
+      }
+    };
+    tag();
+    const first = game.snapshot().actor;
+    game.act(find(ActionKind.Tube));
+    game.act(find(ActionKind.Buy));
+    expect(game.snapshot().latest[first]).toEqual([1, 2]);
+    game.undo();
+    expect(game.snapshot().latest[first]).toEqual([1]);
+    game.act(find(ActionKind.Buy));
+    game.act(find(ActionKind.EndTurn));
+    game.act(find(ActionKind.Scavenge));
+    game.act(find(ActionKind.EndTurn));
+    tag();
+    // A turn that places nothing keeps the marks.
+    while (game.snapshot().actor !== first) {
+      game.act(find(ActionKind.Scavenge));
+      game.act(find(ActionKind.EndTurn));
+    }
+    game.act(find(ActionKind.Scavenge));
+    expect(game.snapshot().latest[first]).toEqual([1, 2]);
+    game.act(find(ActionKind.EndTurn));
+  });
+
   it('undoes within a turn and replays a saved game', () => {
     let saved: readonly number[] = [];
     const setup = { seats: [{ name: 'A', kind: 'human' as const }, { name: 'B', kind: 'human' as const }], seed: 5 };
