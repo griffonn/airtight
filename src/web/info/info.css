@@ -1,0 +1,53 @@
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.info .dim, .setup .dim, .info-dialog .dim { color: var(--dim); font-weight: normal; }
+
+.setup { max-width: 520px; margin: 0 auto; padding: 16px; }
+.setup .box { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin: 12px 0; }
+.setup h2 { margin-top: 0; }
+.setup .seat { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.setup .seat input { flex: 1; min-width: 0; }
+
+.info { display: flex; flex-direction: column; height: 100%; gap: 6px; }
+.info h3 { margin: 6px 0 3px; font-size: 14px; }
+.info .bar { display: flex; flex-wrap: wrap; gap: 4px; }
+.info .top { flex: 1 1 0; min-height: 0; overflow: auto; }
+.info .card { border: 1px solid var(--line); border-left: 4px solid var(--seat); border-radius: 6px; padding: 4px 6px; margin-bottom: 4px; }
+.info .card.acting { background: var(--panel); border-color: var(--accent); border-left-color: var(--seat); }
+.info .card.shown { outline: 1px solid var(--text); outline-offset: -2px; }
+.info .who { display: flex; align-items: center; gap: 5px; width: 100%; border: 0; background: none; padding: 1px 0; text-align: left; }
+.info .who:hover b { text-decoration: underline; }
+.info .status { margin-left: auto; font-size: 12px; color: var(--dim); white-space: nowrap; }
+.info .stats { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; row-gap: 2px; }
+.info .score { padding: 0 6px; }
+.info .breakdown { width: 100%; border-collapse: collapse; margin-top: 4px; }
+.info .breakdown caption { text-align: left; font-size: 12px; }
+.info .breakdown th { text-align: left; font-weight: normal; }
+.info .breakdown td { text-align: right; }
+.info ul { list-style: none; margin: 0; padding: 0; }
+
+.info li { margin-bottom: 4px; }
+.info .line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+.info .small { font-size: 12px; color: var(--dim); line-height: 1.25; }
+.info .chips { display: flex; flex-wrap: wrap; gap: 3px; margin-left: auto; font-size: 12px; }
+.info .chip { display: inline-block; border: 1px solid transparent; border-bottom: 3px solid var(--seat); border-radius: 3px; padding: 0 3px; }
+.info .chip.done { border-color: var(--good) var(--good) var(--seat); }
+.info .log { flex: 0 0 22%; font-size: 13px; min-height: 110px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+.info .log h4 { margin: 6px 0 2px; font-size: 12px; color: var(--dim); }
+.info .log p { margin: 0 0 3px; }
+.info .log .event { color: var(--dim); }
+@media (max-width: 1000px) {
+  .info { height: auto; }
+  .info .top { flex: none; }
+  .info .log { flex: none; max-height: 300px; }
+}
+
+.info-dialog { max-width: min(640px, 94vw); max-height: 90vh; overflow: auto; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; text-align: left; }
+.info-dialog::backdrop { background: rgb(0 0 0 / .65); }
+.info-dialog h2 { margin-top: 0; }
+.info-dialog li { margin-bottom: 3px; }
+.info-dialog .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.info-dialog .scores { border-collapse: collapse; width: 100%; }
+.info-dialog .scores th, .info-dialog .scores td { padding: 3px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+.info-dialog .scores tbody th, .info-dialog .scores tfoot th { text-align: left; font-weight: normal; }
+.info-dialog .scores .win { background: var(--panel); }
+.info-dialog .scores tfoot { font-weight: 700; font-size: 16px; }

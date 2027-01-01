@@ -6,7 +6,9 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/web",
     "test": "vitest run",
     "bench": "node bench/engine.ts"
   },
@@ -14,6 +16,7 @@
     "@types/node": "^26.6.12",
     "fast-check": "^5.0.1",
     "typescript": "^7.1.2",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }
 }
