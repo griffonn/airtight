@@ -93,6 +93,8 @@ first; teaching them that is how to test stalling.
 - Sound and tutorial (a short rules screen and save/resume exist).
 
 **Tidy up**
+- No CI yet. A GitHub Actions workflow could run `pnpm typecheck`, `pnpm test` and `pnpm build` on pull requests and
+  pushes to `main`.
 - The view gives a player's tomato total only; the UI works out the per-garden counts itself (`src/web/core/game.ts`).
 - Card pictures in `neighbours/cards-*.png` predate the last point changes.
 - `src/deck/candidates/` is unused (ask before deleting).
