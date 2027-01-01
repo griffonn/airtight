@@ -6,7 +6,7 @@
  * Prices are looked up once per guess and tag, which assumes that a room's price depends only on the tags on that room.
  */
 import { stake, type PricingRule, type Random, type State } from '../../engine/index.ts';
-import { AGE, COINS, playerAt, SHELF, SLOTS, START_SEAT } from '../../engine/layout.ts';
+import { AGE, COINS, ORDER, playerAt, SHELF, SLOTS } from '../../engine/layout.ts';
 import type { Context } from '../bot.ts';
 import type { Estimate } from '../estimate.ts';
 import { actionOfTags, tagsByKey, type TagPolicy } from './policy.ts';
@@ -64,7 +64,7 @@ export function paperTags(name: string, guessRivals: GuessRivals, pricing: Prici
         net.fill(0);
         let sold = 0;
         for (let turn = 0; turn < players; turn++) {
-          const buyer = (seen[START_SEAT]! + turn) % players;
+          const buyer = seen[ORDER + turn]!;
           let bestGain = coinWorth * config.scavengeCoins;
           let bestSlot = -1;
           for (let slot = 0; slot < SLOTS; slot++) {

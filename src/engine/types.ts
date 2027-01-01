@@ -83,6 +83,7 @@ export interface Deal {
   readonly order: readonly number[];
   readonly contracts: readonly Contract[]; // three, distinct
   readonly demand: readonly ModuleType[]; // two, distinct
+  /** Goes first in the first round, which runs clockwise from here. */
   readonly startSeat: number;
 }
 
@@ -132,7 +133,7 @@ export interface PlayerView {
 
 /**
  * A complete snapshot in plain objects, for the UI, tests and logs. Never used in hot loops.
- * When the game is over: round and startSeat stay those of the last round played, actionsLeft is 0, mayEndTurn and
+ * When the game is over: round, startSeat and order stay those of the last round played, actionsLeft is 0, mayEndTurn and
  * tubeBought are false, and the shelf keeps its unsold modules with their age already increased.
  */
 export interface GameView {
@@ -141,7 +142,10 @@ export interface GameView {
   readonly round: number;
   /** The deck is empty. */
   readonly lastRound: boolean;
+  /** Goes first this round: order[0]. */
   readonly startSeat: number;
+  /** The seats in this round's turn order, fixed when the round starts. Tags are chosen in seat order, not this one. */
+  readonly order: readonly number[];
   /** Whose decision it is; -1 when over. */
   readonly seat: number;
   /** Actions still available this turn; 0 outside the turn phase. */

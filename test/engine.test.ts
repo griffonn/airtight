@@ -180,7 +180,7 @@ describe('tags', () => {
 });
 
 describe('turns and rounds', () => {
-  it('go clockwise from the start player, and the start passes on', () => {
+  it('go clockwise from the start player in the first round', () => {
     const t = game([], { players: 3, deal: { startSeat: 1 } }).tag();
     expect(t.view.seat).toBe(1);
     t.buyFirst(0).do(END_TURN);
@@ -188,7 +188,8 @@ describe('turns and rounds', () => {
     t.scavengeAndEnd();
     expect(t.view.seat).toBe(0);
     t.scavengeAndEnd();
-    expect(t.view).toMatchObject({ phase: Phase.Tags, round: 1, startSeat: 2, seat: 0, tags: [null, null, null] });
+    expect(t.view).toMatchObject({ phase: Phase.Tags, round: 1, startSeat: 0, order: [0, 2, 1], seat: 0 });
+    expect(t.view.tags).toEqual([null, null, null]);
     expect(t.view.shelf[0]).toEqual({ module: 5, age: 0 });
     expect(t.view.shelf[1]).toEqual({ module: 1, age: 1 });
   });
@@ -244,6 +245,40 @@ describe('turns and rounds', () => {
   });
 });
 
+describe('turn order', () => {
+  it('puts the fewest modules first and, of equals, whoever played later in the round before', () => {
+    const t = game([], { players: 4, deal: { startSeat: 1 } });
+    expect(t.view).toMatchObject({ startSeat: 1, order: [1, 2, 3, 0] });
+    t.tag().buyFirst(0).do(END_TURN).scavengeAndEnd();
+    expect(t.view.order).toEqual([1, 2, 3, 0]); // fixed for the round, whatever is bought
+    t.buyFirst(1).do(END_TURN).scavengeAndEnd();
+    expect(t.view).toMatchObject({ round: 1, startSeat: 0, order: [0, 2, 3, 1] });
+    t.tag();
+    for (const seat of [0, 2, 3, 1]) {
+      expect(t.view.seat).toBe(seat);
+      t.scavengeAndEnd();
+    }
+    expect(t.view.order).toEqual([2, 0, 1, 3]); // equals swap again: 1 played after 3
+  });
+
+  it('does not count tubes', () => {
+    const t = game([]).tag();
+    const tube = t.legal().find((a) => actionKind(a) === ActionKind.Tube)!;
+    t.do(tube).scavengeAndEnd().buyFirst(0).do(END_TURN);
+    expect(t.view.order).toEqual([0, 1]);
+  });
+
+  it('stays that of the last round when the game is over', () => {
+    const t = game([], { config: { deckPerPlayer: 1 } });
+    t.tag().buyFirst(0).do(END_TURN).scavengeAndEnd(); // one card dealt, one to come
+    expect(t.view.order).toEqual([1, 0]);
+    t.tag().buyFirst(1).do(END_TURN).buyFirst(2).do(END_TURN);
+    expect(t.view).toMatchObject({ phase: Phase.Tags, lastRound: true, order: [1, 0] });
+    t.tag().buyFirst(0).do(END_TURN).scavengeAndEnd(); // two modules each: another round would start with seat 0
+    expect(t.view).toMatchObject({ phase: Phase.Over, startSeat: 1, order: [1, 0] });
+  });
+});
+
 describe('Stake', () => {
   it('pays the highest rival tag to its owner and the own tag to the bank', () => {
     const t = game([], { players: 3 }).tag([2, 1, 3, 4, 5], [4, 1, 2, 3, 5], [3, 1, 2, 4, 5]);
@@ -287,6 +322,7 @@ describe('Stake', () => {
       // Seat 1 buys slot 1 in the first round and keeps 5 coins; slot 0 ages.
       t.tag([5, 1, 2, 3, 4], [5, 1, 2, 3, 4]).scavengeAndEnd().buyFirst(1).do(END_TURN);
       t.tag([1, 2, 3, 4, 5], [5, 1, 2, 3, 4]); // slot 0 costs seat 1: 1 + 5
+      t.scavengeAndEnd(); // seat 0 has fewer modules and goes first
       expect(t.view.seat).toBe(1);
       expect(t.player(1).coins).toBe(5);
       return t;

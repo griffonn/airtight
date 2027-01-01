@@ -1,8 +1,8 @@
 /** Plain-object snapshots of the state, for the UI, tests and logs. */
 import { pieceCount, pieceOrientation, pieceShape, pieceX, pieceY, unmetHatches } from './geometry/station.ts';
 import {
-  ACTED, ACTIONS_LEFT, AGE, COINS, CONTRACT_POINTS, CONTRACTS_IN_PLAY, DECK_POSITION, FREE_TUBES, LAST_ROUND, PHASE,
-  playerAt, ROUND, SEAT, SHELF, SLOTS, START_SEAT, STATION, TAGS, TOMATOES, TUBE_BOUGHT, type Rules,
+  ACTED, ACTIONS_LEFT, AGE, COINS, CONTRACT_POINTS, CONTRACTS_IN_PLAY, DECK_POSITION, FREE_TUBES, LAST_ROUND, ORDER, PHASE,
+  playerAt, ROUND, SEAT, SHELF, SLOTS, STATION, TAGS, TOMATOES, TUBE_BOUGHT, type Rules,
 } from './layout.ts';
 import { HUB_SHAPE, moduleOfShape, TUBE_SHAPES } from './pieces.ts';
 import { Part, PARTS, scoreStation } from './scoring.ts';
@@ -43,7 +43,8 @@ export function gameView(rules: Rules, s: Int32Array, viewer: number | null): Ga
     phase,
     round: s[ROUND]!,
     lastRound: s[LAST_ROUND] === 1,
-    startSeat: s[START_SEAT]!,
+    startSeat: s[ORDER]!,
+    order: Array.from(s.subarray(ORDER, ORDER + rules.players)),
     seat: s[SEAT]!,
     actionsLeft: s[ACTIONS_LEFT]!,
     mayEndTurn: s[ACTED] === 1,

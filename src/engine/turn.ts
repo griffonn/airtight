@@ -6,7 +6,7 @@ import { lowestBit, nthBit, popCount } from './geometry/bits.ts';
 import { legalColumns, originWindow, unwrapOrigin } from './geometry/placement.ts';
 import { MAX_PIECES, MIN_X, MIN_Y, pieceCount, pieceShape, placePiece } from './geometry/station.ts';
 import {
-  ACTED, ACTIONS_LEFT, AGE, AIRTIGHT_MODULES, COINS, FREE_TUBES, OF_TYPE, playerAt,
+  ACTED, ACTIONS_LEFT, AGE, AIRTIGHT_MODULES, COINS, FREE_TUBES, MODULE_COUNT, OF_TYPE, playerAt,
   SEAT, SHELF, SLOTS, STATION, TAGS, TUBE_BOUGHT, type Rules,
 } from './layout.ts';
 import { MODULE_SHAPES, moduleOfShape, TUBE_SHAPES, TUBES } from './pieces.ts';
@@ -166,5 +166,6 @@ export function applyTurnAction(rules: Rules, s: Int32Array, action: Action, put
   s[player + COINS]! += rules.config.bountyPerRound * s[AGE + slot]!;
   s[SHELF + slot] = -1;
   s[AGE + slot] = 0;
+  s[player + MODULE_COUNT]!++;
   put(rules, s, player, MODULE_SHAPES + module, action);
 }

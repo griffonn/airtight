@@ -52,7 +52,10 @@ export const lastRoundGame: Script = {
   ],
 };
 
-/** Three players: a tag tie goes to the nearest rival clockwise, and an old module pays its buyer. */
+/**
+ * Three players: a tag tie goes to the nearest rival clockwise, and an old module pays its buyer. Turn orders: 1,2,0;
+ * then 0,2,1 (seats 0 and 2 have no module); 0,1,2 (seats 1 and 2 have one each); 2,1,0 (all have one).
+ */
 export const tieGame: Script = {
   name: 'three players, tie and net gain',
   config: { ...defaultConfig(3, modules), deckPerPlayer: 1, bountyPerRound: 3 },
@@ -61,7 +64,7 @@ export const tieGame: Script = {
     tags('51234'), tags('12345'), tags('53421'),
     east(0), END_TURN, SCAVENGE, END_TURN, SCAVENGE, END_TURN,
     tags('21345'), tags('31245'), tags('31245'),
-    east(1), END_TURN, SCAVENGE, END_TURN, SCAVENGE, END_TURN,
+    SCAVENGE, END_TURN, east(1), END_TURN, SCAVENGE, END_TURN, // seats 0, 2, 1
     tags('12534'), tags('21534'), tags('21534'),
     east(2), END_TURN, SCAVENGE, END_TURN, SCAVENGE, END_TURN,
     tags('12345'), tags('12345'), tags('12345'),
@@ -153,7 +156,31 @@ export const exhaustGame: Script = {
   ],
 };
 
-export const SCRIPTS: readonly Script[] = [lastRoundGame, tieGame, reactorGame, idleGame, tomatoGame, exhaustGame];
+/**
+ * Four players and the turn order. Each round's order, and why:
+ *   0: 2,3,0,1  clockwise from the start player; seats 2 and 0 buy.
+ *   1: 1,3,0,2  no modules: seats 1 and 3 (1 played later); one each: seats 0 and 2 (0 played later).
+ *   2: 3,1,2,0  the same counts, so both pairs swap. Seat 3 buys first and the order stays.
+ *   3: 1,0,2,3  only seat 1 has no module; of the others, 0 played last, then 2, then 3. Seat 1 buys a tube.
+ *   4: 1,3,2,0  the tube and the hubs do not count.
+ */
+export const orderGame: Script = {
+  name: 'four players and the turn order',
+  config: { ...defaultConfig(4, modules), deckPerPlayer: 2 },
+  deal: { order: Array.from({ length: 13 }, (_, i) => i), contracts: [2, 3, 4], demand: [0, 1], startSeat: 2 },
+  actions: [
+    tags('12345'), tags('12345'), tags('12345'), tags('12345'),
+    east(0), END_TURN, SCAVENGE, END_TURN, east(1), END_TURN, SCAVENGE, END_TURN,
+    tags('12345'), tags('12345'), tags('12345'), tags('12345'),
+    SCAVENGE, END_TURN, SCAVENGE, END_TURN, SCAVENGE, END_TURN, SCAVENGE, END_TURN,
+    tags('12345'), tags('12345'), tags('12345'), tags('12345'),
+    east(2), END_TURN, SCAVENGE, END_TURN, SCAVENGE, END_TURN, SCAVENGE, END_TURN,
+    tags('12345'), tags('12345'), tags('12345'), tags('12345'),
+    SCAVENGE, tube(0, 0, 17, 16), END_TURN, SCAVENGE, END_TURN, SCAVENGE, END_TURN, SCAVENGE, END_TURN,
+  ],
+};
+
+export const SCRIPTS: readonly Script[] = [lastRoundGame, tieGame, reactorGame, idleGame, tomatoGame, exhaustGame, orderGame];
 
 /** A step of a station-building plan: a tube, or the purchase of a module that satisfies `want`, at a fixed place. */
 type Step =

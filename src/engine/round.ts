@@ -3,7 +3,7 @@ import { growTomatoes } from './airtight.ts';
 import { emptyStation, placePiece } from './geometry/station.ts';
 import {
   ACTED, ACTIONS_LEFT, AGE, COINS, CONTRACT, CONTRACTS_IN_PLAY, DECK, DECK_POSITION, DEMAND,
-  LAST_ROUND, PHASE, playerAt, ROUND, SEAT, SHELF, SLOTS, START_SEAT, STATION, TUBE_BOUGHT, type Rules,
+  LAST_ROUND, MODULE_COUNT, ORDER, PHASE, playerAt, ROUND, SEAT, SHELF, SLOTS, STATION, TUBE_BOUGHT, type Rules,
 } from './layout.ts';
 import { HUB_AT, HUB_SHAPE } from './pieces.ts';
 import { clearTags, startTagging } from './tags.ts';
@@ -16,6 +16,21 @@ function refill(rules: Rules, s: Int32Array): void {
   }
 }
 
+const modulesOf = (rules: Rules, s: Int32Array, seat: number) => s[playerAt(rules, seat) + MODULE_COUNT]!;
+
+/** Turns the last round's order into the next: fewest modules first; of equals, whoever played later goes first. */
+function reorder(rules: Rules, s: Int32Array): void {
+  // Reversed, then sorted by modules, leaving equals as they are.
+  s.subarray(ORDER, ORDER + rules.players).reverse();
+  for (let i = 1; i < rules.players; i++) {
+    const seat = s[ORDER + i]!;
+    const modules = modulesOf(rules, s, seat);
+    let at = i;
+    for (; at > 0 && modulesOf(rules, s, s[ORDER + at - 1]!) > modules; at--) s[ORDER + at] = s[ORDER + at - 1]!;
+    s[ORDER + at] = seat;
+  }
+}
+
 function startRound(rules: Rules, s: Int32Array): void {
   s[LAST_ROUND] = s[DECK_POSITION] === rules.deckSize ? 1 : 0;
   s[PHASE] = Phase.Tags;
@@ -24,7 +39,7 @@ function startRound(rules: Rules, s: Int32Array): void {
 
 export function setUpGame(rules: Rules, s: Int32Array, deal: Deal): void {
   s.fill(0);
-  s[START_SEAT] = deal.startSeat;
+  for (let turn = 0; turn < rules.players; turn++) s[ORDER + turn] = (deal.startSeat + turn) % rules.players;
   for (let i = 0; i < rules.deckSize; i++) s[DECK + i] = deal.order[i]!;
   for (let i = 0; i < CONTRACTS_IN_PLAY; i++) s[CONTRACT + i] = deal.contracts[i]!;
   s[DEMAND] = deal.demand[0]!;
@@ -54,7 +69,7 @@ function endRound(rules: Rules, s: Int32Array): void {
     clearTags(s);
     return;
   }
-  s[START_SEAT] = (s[START_SEAT]! + 1) % rules.players;
+  reorder(rules, s);
   s[ROUND]!++;
   refill(rules, s);
   startRound(rules, s);
@@ -64,7 +79,8 @@ export function endTurn(rules: Rules, s: Int32Array): void {
   s[ACTIONS_LEFT] = 0;
   s[ACTED] = 0;
   s[TUBE_BOUGHT] = 0;
-  const next = (s[SEAT]! + 1) % rules.players;
-  if (next === s[START_SEAT]) endRound(rules, s);
-  else startTurn(s, next);
+  let turn = 0;
+  while (s[ORDER + turn] !== s[SEAT]) turn++;
+  if (turn + 1 === rules.players) endRound(rules, s);
+  else startTurn(s, s[ORDER + turn + 1]!);
 }
