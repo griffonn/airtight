@@ -7,7 +7,7 @@ import { MODULES } from '../src/deck/modules.ts';
 import { MODULES as STATION_DECK } from '../src/deck/station/index.ts';
 import {
   actionKind, ActionKind, actionSlot, createEngine, createRandom, dealFromSeed, defaultConfig, END_TURN, Phase,
-  type Engine, type ModuleDef, type State,
+  type Engine, type ModuleDef, type ModuleType, type State,
 } from '../src/engine/index.ts';
 import { DX, DY, exhaustCells } from '../src/engine/geometry/orientations.ts';
 import { ACTED, ACTIONS_LEFT, COINS, FREE_TUBES, PLAYER_SIZE, playerAt, SEAT, SHELF, SLOTS, STATION, TAGS } from '../src/engine/layout.ts';
@@ -32,6 +32,11 @@ const EXHAUSTS = MODULES.map((m) => {
   }
   return m;
 });
+
+/** Link icons on every room, so that every tube between two rooms counts. */
+const LINKS = MODULES.map((m, i) => ({
+  ...m, icons: { points: 1 + (i % 3), by: 'link', types: [0, 1, 2].map((t) => (t + i) % 5 as ModuleType) },
+} as const));
 
 const engineFor = (players: number, modules: readonly ModuleDef[] = MODULES) =>
   createEngine(defaultConfig(players as 2 | 3 | 4, modules));
@@ -113,7 +118,7 @@ describe('the compact game', () => {
   });
 
   it('values placements exactly as the estimate does once they are made', () => {
-    for (const [players, modules] of [[2, MODULES], [4, MODULES], [2, EXHAUSTS], [3, EXHAUSTS], [2, STATION_DECK], [4, STATION_DECK]] as const) {
+    for (const [players, modules] of [[2, MODULES], [4, MODULES], [2, EXHAUSTS], [3, EXHAUSTS], [2, STATION_DECK], [4, STATION_DECK], [2, LINKS], [3, LINKS]] as const) {
       const engine = engineFor(players, modules);
       const { rules } = contextOf(engine);
       const estimate = createEstimate(rules, weightsFor(players));
