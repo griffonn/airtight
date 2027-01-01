@@ -51,6 +51,7 @@ export function showSetup(el: HTMLElement, saved: SavedGame | null, start: (s: S
     <h1>Airtight</h1>
     <p class="dim">Build a space station out of rooms. 2–4 players, on one device.</p>
     <p><button type="button" data-help>How to play</button></p>
+    ${saved && !info ? '<section class="box"><p role="alert">Your saved game can’t be continued: it was made under older rules (buying a tube now takes your action), or it is damaged. Starting a new game replaces it.</p></section>' : ''}
     ${info ? `<section class="box"><button type="button" class="${info.over ? '' : 'primary'}" data-resume>${info.over ? 'Look at the last game' : 'Continue saved game'}</button>
       <span class="dim">${escapeHtml(info.text)}</span></section>` : ''}
     <form class="box">

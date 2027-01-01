@@ -67,8 +67,20 @@ describe('the game controller', () => {
   }, 60_000);
 
   it('remembers what each seat placed on its last building turn', () => {
-    const setup = { seats: [{ name: 'A', kind: 'human' as const }, { name: 'B', kind: 'human' as const }], seed: 5 };
-    const game = createGame(setup, { bot: async (r) => choose(r) });
+    const seats = [{ name: 'A', kind: 'human' as const }, { name: 'B', kind: 'human' as const }];
+    // Only a free tube or an extra action lets one turn place two pieces: find a deal where the first room gives a tube.
+    const start = (seed: number) => {
+      const game = createGame({ seats, seed }, { bot: async (r) => choose(r) });
+      for (let i = 0; i < 2; i++) {
+        game.ready();
+        game.submitTags([1, 2, 3, 4, 5]);
+      }
+      const buy = game.snapshot().legal.find((a) => actionKind(a) === ActionKind.Buy && game.preview(a).freeTubes > 0);
+      return { game, buy };
+    };
+    let seed = 0;
+    while (seed < 1000 && start(seed).buy === undefined) seed++;
+    const { game, buy } = start(seed);
     const find = (kind: number) => game.snapshot().legal.find((a) => actionKind(a) === kind)!;
     const tag = () => {
       for (let i = 0; i < 2; i++) {
@@ -76,14 +88,13 @@ describe('the game controller', () => {
         game.submitTags([1, 2, 3, 4, 5]);
       }
     };
-    tag();
     const first = game.snapshot().actor;
+    game.act(buy!);
     game.act(find(ActionKind.Tube));
-    game.act(find(ActionKind.Buy));
     expect(game.snapshot().latest[first]).toEqual([1, 2]);
     game.undo();
     expect(game.snapshot().latest[first]).toEqual([1]);
-    game.act(find(ActionKind.Buy));
+    game.act(find(ActionKind.Tube));
     game.act(find(ActionKind.EndTurn));
     game.act(find(ActionKind.Scavenge));
     game.act(find(ActionKind.EndTurn));

@@ -85,18 +85,18 @@ describe(lastRoundGame.name, () => {
     expect(totals(game)).toEqual([10, 4]);
   });
 
-  it('uses a free tube before buying one, and buys one per turn', () => {
+  it('uses a free tube before buying one, and a bought one takes the action', () => {
     const game = play(lastRoundGame, 4);
     expect(coins(game)).toEqual([4, 13]);
     expect(game.view()).toMatchObject({ actionsLeft: 0, mayEndTurn: true, tubeBought: false });
     const legal = game.legalActions();
     expect(legal).not.toContain(SCAVENGE);
     expect(buys(game)).toEqual([]);
-    expect(legal.some((a) => (a & 7) === ActionKind.Tube)).toBe(true); // 2 of the 4 coins buy one
-    game.apply(legal.find((a) => (a & 7) === ActionKind.Tube)!);
-    expect(game.view()).toMatchObject({ tubeBought: true });
-    expect(coins(game)).toEqual([2, 13]);
-    expect(game.legalActions()).toEqual([END_TURN]);
+    expect(legal).toEqual([END_TURN]); // the room took the action, so 2 of the 4 coins buy no tube
+    const later = play(lastRoundGame, 12);
+    expect(later.view()).toMatchObject({ seat: 0, actionsLeft: 0, mayEndTurn: true, tubeBought: true });
+    expect(coins(later)).toEqual([4, 5]);
+    expect(later.legalActions()).toEqual([END_TURN]);
   });
 
   it('refills, gives the later of two equals the start and ages the shelf', () => {
@@ -134,8 +134,8 @@ describe(lastRoundGame.name, () => {
       shelf: [{ module: 6, age: 1 }, null, { module: 8, age: 1 }, { module: 3, age: 2 }, { module: 4, age: 2 }],
     });
     expect(game.legalActions()).toEqual([]);
-    expect(coins(game)).toEqual([9, 5]);
-    expect(totals(game)).toEqual([12, 14]);
+    expect(coins(game)).toEqual([4, 5]);
+    expect(totals(game)).toEqual([10, 14]);
     expect(game.events).toContain('deck-out ending');
   });
 });
@@ -164,8 +164,8 @@ describe(tieGame.name, () => {
 });
 
 describe(orderGame.name, () => {
-  /** The view at the tag phase of each round; a round is 4 tags and 8 turn actions, plus the tube in round 3. */
-  const starts = [0, 12, 24, 36, 49];
+  /** The view at the tag phase of each round; a round is 4 tags and 8 turn actions. */
+  const starts = [0, 12, 24, 36, 48];
   const expected = [[2, 3, 0, 1], [1, 3, 0, 2], [3, 1, 2, 0], [1, 0, 2, 3], [1, 3, 2, 0]];
 
   it('puts fewest modules first and reverses equals from round to round', () => {
@@ -204,12 +204,11 @@ describe(reactorGame.name, () => {
     expect(game.view()).toMatchObject({ seat: 0, actionsLeft: 1, mayEndTurn: true }); // the west reactor is airtight
     game.apply(reactorGame.actions[11]!);
     expect(game.view().players[0]!.pieces.map((p) => p.airtight)).toEqual([false, true, true, false]);
-    expect(game.view().actionsLeft).toBe(2);
+    expect(game.view().actionsLeft).toBe(1);
     expect(game.events).toContain('second reactor in a turn');
     game.apply(SCAVENGE);
-    game.apply(SCAVENGE);
     expect(game.view().actionsLeft).toBe(0);
-    expect(coins(game)[0]).toBe(17);
+    expect(coins(game)[0]).toBe(12);
   });
 });
 
@@ -243,7 +242,7 @@ describe(idleGame.name, () => {
 describe(tomatoGame.name, () => {
   it('stops at one more than the hatches', () => {
     const after = (actions: number) => play(tomatoGame, actions).view().players[0]!.tomatoes;
-    expect([4, 7, 13, 19].map(after)).toEqual([1, 2, 3, 3]);
+    expect([11, 12, 18, 24].map(after)).toEqual([1, 2, 3, 3]);
     expect(play(tomatoGame).scores()[0]!.gardens).toBe(3);
   });
 });

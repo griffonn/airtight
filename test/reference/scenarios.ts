@@ -48,7 +48,7 @@ export const lastRoundGame: Script = {
     east(0), END_TURN, // seat 1: quarters
     tags('21534'), tags('12354'),
     west(1), END_TURN, // seat 1: garden
-    SCAVENGE, tube(1, 2, 15, 14), END_TURN, // seat 0: the long tube, turned half round, over the hub
+    tube(1, 2, 15, 14), END_TURN, // seat 0 buys the long tube, turned half round, over the hub
   ],
 };
 
@@ -77,7 +77,8 @@ const reactorModules: readonly ModuleDef[] = [...plain.slice(0, 4), dom(4, '00W 
 
 /**
  * A second reactor in one turn, sealed by a tube, gives a second extra action: after the purchase (which seals the first)
- * seat 0 has 1 action, after the crossing 2, and uses both to scavenge. Its coins: 7 after the crossing, 17 at the end.
+ * seat 0 has 1 action; the bought crossing takes it and gives one back, used to scavenge. Its coins: 7 after the
+ * crossing, 12 at the end.
  */
 export const reactorGame: Script = {
   name: 'two reactors in a turn',
@@ -90,7 +91,7 @@ export const reactorGame: Script = {
     // Refill: slot 0 gets the one-hatch reactor (module 9).
     tags('12345'), tags('12345'),
     SCAVENGE, END_TURN, // seat 1 starts
-    west(0), tube(0, 0, 19, 16), SCAVENGE, SCAVENGE, END_TURN, // seat 0: reactor on the west, then a crossing seals the other
+    west(0), tube(0, 0, 19, 16), SCAVENGE, END_TURN, // seat 0: reactor on the west, then a crossing seals the other
   ],
 };
 
@@ -118,8 +119,8 @@ export const idleGame: Script = {
 };
 
 /**
- * A garden with two hatches holds three tomatoes. Seat 0 seals it in round 0 (1 tomato); after the ends of rounds 0, 1
- * and 2 it has 2, 3 and still 3, and scores 3.
+ * A garden with two hatches holds three tomatoes. Seat 0 buys it in round 0 and seals it with a bought tube in round 1
+ * (1 tomato); after the ends of rounds 1, 2 and 3 it has 2, 3 and still 3, and scores 3.
  */
 export const tomatoGame: Script = {
   name: 'tomatoes up to the cap',
@@ -127,8 +128,11 @@ export const tomatoGame: Script = {
   deal: { order: [0, 1, 2, 3, 4, 5, 6], contracts: [2, 3, 4], demand: [0, 2], startSeat: 0 },
   actions: [
     tags('12345'), tags('12345'),
-    east(1), tube(0, 0, 19, 16), END_TURN, // seat 0: the garden, sealed by a bought crossing
+    east(1), END_TURN, // seat 0: the garden
     SCAVENGE, END_TURN,
+    tags('12345'), tags('12345'),
+    SCAVENGE, END_TURN, // seat 1 starts
+    tube(0, 0, 19, 16), END_TURN, // seat 0 seals the garden with a bought crossing
     ...idleRound, ...idleRound,
   ],
 };
@@ -176,7 +180,7 @@ export const orderGame: Script = {
     tags('12345'), tags('12345'), tags('12345'), tags('12345'),
     east(2), END_TURN, SCAVENGE, END_TURN, SCAVENGE, END_TURN, SCAVENGE, END_TURN,
     tags('12345'), tags('12345'), tags('12345'), tags('12345'),
-    SCAVENGE, tube(0, 0, 17, 16), END_TURN, SCAVENGE, END_TURN, SCAVENGE, END_TURN, SCAVENGE, END_TURN,
+    tube(0, 0, 17, 16), END_TURN, SCAVENGE, END_TURN, SCAVENGE, END_TURN, SCAVENGE, END_TURN,
   ],
 };
 
@@ -188,7 +192,7 @@ type Step =
   | { readonly want: (def: ModuleDef) => boolean; readonly t: number; readonly x: number; readonly y: number };
 
 /**
- * A script in which every player carries out `plan`, one step a turn. While the wanted module is not on the shelf they
+ * A script in which every player carries out `plan`, one step a turn (a free tube goes with the step after it). While the wanted module is not on the shelf they
  * buy another one and hang it on the west side (all modules in these plans let such a chain grow), so the game goes on.
  * Stops as soon as everybody is done.
  */
@@ -212,6 +216,10 @@ function planned(name: string, config: Config, deal: Deal, plan: readonly Step[]
     if (step && 'tube' in step) {
       act(tube(step.tube, step.t, step.x, step.y));
       done[seat]!++;
+      if (game.actionsLeft === 0) {
+        act(END_TURN); // a bought tube was the turn
+        continue;
+      }
     }
     const next = plan[done[seat]!];
     const slot = next && 'want' in next
@@ -322,7 +330,7 @@ export function shortcutGame(): Script {
   );
 }
 
-/** Two stations grown until the 64-piece cap, by a crossing and a module a turn, placed at random. */
+/** Two stations grown until the 64-piece cap, by crossings and modules, placed at random. */
 export function crowdedGame(): Script {
   const stars = ([0, 1, 2, 3, 4] as const).map((t) => dom(t, '00W 10E 00N 10S', 1));
   const config = rich(copies(stars, 17), 40);
@@ -334,7 +342,8 @@ export function crowdedGame(): Script {
     const legal = game.phase === 0 ? [tags('12345')] : game.legalActions();
     const tubes = legal.filter((a) => (a & 63) === ActionKind.Tube);
     const buys = legal.filter((a) => (a & 7) === ActionKind.Buy);
-    const from = tubes.length > 0 ? tubes : buys.length > 0 ? buys : legal.includes(END_TURN) ? [END_TURN] : legal;
+    const tubeNow = tubes.length > 0 && (buys.length === 0 || random(2) === 0);
+    const from = tubeNow ? tubes : buys.length > 0 ? buys : legal.includes(END_TURN) ? [END_TURN] : legal;
     const action = from[random(from.length)]!;
     actions.push(action);
     game.apply(action);

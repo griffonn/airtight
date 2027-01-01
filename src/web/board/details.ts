@@ -64,6 +64,7 @@ export function previewText(
     if (seat !== actor && c) head.push(`${escapeHtml(setup.seats[seat]!.name)} ${signed(c)}`);
   });
   if (usesFreeTube) head.push('uses a free tube');
+  if (preview.usesAction) head.push('uses your action');
 
   const parts = SCORE_PARTS.filter(([key]) => preview.score[key]).map(([key, label]) => `${label} ${signed(preview.score[key])}`);
   const lines = [head.join(' · '), `Points <b>${signed(preview.score.total)}</b>${parts.length ? `: ${parts.join(', ')}` : ''}`];

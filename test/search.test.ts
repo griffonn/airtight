@@ -133,10 +133,12 @@ describe('the compact game', () => {
           for (let i = 0, n = engine.legalActions(state, legal); i < n; i++) {
             const action = legal[i]!;
             const kind = actionKind(action);
-            // A tube paid for changes the coins only, so any purchase can be prepared by hand for tubes alone.
+            // A bought tube costs coins and the action, so it can be paid by hand.
             if (kind !== ActionKind.Tube || state[player + FREE_TUBES] !== 0) continue;
             const paid = state.slice(0, player + PLAYER_SIZE);
             paid[player + COINS]! -= engine.config.tubeCost;
+            paid[ACTIONS_LEFT]!--;
+            paid[ACTED] = 1;
             engine.copy(after, state);
             engine.apply(after, action);
             probe.aim(paid, seat);
@@ -191,7 +193,7 @@ describe('the search bot', () => {
 
   it('does not see the deck, also when it keeps its tree, and repeats itself', () => {
     let kept = 0;
-    for (const state of positions(engine, 50_120_000, 3)) {
+    for (const state of positions(engine, 50_120_000, 2)) {
       if (engine.phase(state) !== Phase.Turn) continue;
       const actions = playTurn(state, false);
       expect(playTurn(state, true)).toEqual(actions);

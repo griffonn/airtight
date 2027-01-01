@@ -50,7 +50,7 @@ export const mountPlay: Mount = (el, ui) => {
     if (me.freeTubes === 0) {
       if (s.view.tubeBought) return 'one tube bought this turn';
       if (me.coins < s.config.tubeCost) return `needs ${s.config.tubeCost} coins`;
-      if (s.config.tubeTakesAction && s.view.actionsLeft === 0) return 'action used';
+      if (s.config.tubeTakesAction && s.view.actionsLeft === 0) return 'Action already used this turn';
     }
     return movesFor(s, { kind: 'tube', shape }).length ? '' : 'no legal spot';
   }
@@ -86,8 +86,8 @@ export const mountPlay: Mount = (el, ui) => {
     }
     if (view.actionsLeft > 0) {
       return view.mayEndTurn
-        ? 'Extra action: build, scavenge, or end your turn.'
-        : 'Build a room (click a card) or scavenge.';
+        ? 'Extra action: build, buy a tube, scavenge, or end your turn.'
+        : 'Build a room (click a card), buy a tube or scavenge.';
     }
     const tubes = ([0, 1, 2] as const).some((shape) => !tubeBlocked(s, shape));
     return tubes ? 'Place a tube if you like, then end your turn.' : 'End your turn (E).';
@@ -180,7 +180,7 @@ export const mountPlay: Mount = (el, ui) => {
   function tubes(s: Snapshot): string {
     const me = s.view.players[s.actor]!;
     const held = selection.get().held;
-    const cost = me.freeTubes > 0 ? 'free' : `${s.config.tubeCost} coins`;
+    const cost = me.freeTubes > 0 ? 'free' : `${s.config.tubeCost} coins${s.config.tubeTakesAction ? ' and your action' : ''}`;
     const blocked = ([0, 1, 2] as const).map((shape) => tubeBlocked(s, shape));
     // One reason for all three is said once, in the heading.
     const shared = blocked[0] && blocked.every((b) => b === blocked[0]) ? blocked[0] : '';
@@ -216,7 +216,7 @@ export const mountPlay: Mount = (el, ui) => {
       <div class="play-row">
         <button data-do="scavenge" ${mayScavenge ? '' : 'disabled title="Action already used"'}>Scavenge +${s.config.scavengeCoins} <kbd>S</kbd></button>
         <button data-do="end" class="${mayEnd && !mayScavenge ? 'primary' : ''}" ${
-          mayEnd ? '' : 'disabled title="Build or scavenge first"'}>End turn <kbd>E</kbd></button>
+          mayEnd ? '' : 'disabled title="Build, buy a tube or scavenge first"'}>End turn <kbd>E</kbd></button>
         <button data-do="undo" ${s.canUndo ? '' : 'disabled'}>Undo <kbd>U</kbd></button>
       </div></div>`;
   }
