@@ -23,7 +23,7 @@ const build = (type: ModuleType, rooms: readonly Room[]): ModuleDef[] => rooms.m
   name,
   type,
   points,
-  names: about ? { sign: about[0], type: about[1] } : null,
+  icons: about ? { points: 2 * about[0], by: 'touch', types: [about[1]] } : null,
   cells: outline.split(' ').flatMap((line, y) => [...line].flatMap((c, x) => (c === '#' ? [[x, y] as const] : []))),
   hatches: hatches.split(' ').map((h) => [Number(h[0]), Number(h[1]), SIDES[h[2]!]!] as const),
 }));

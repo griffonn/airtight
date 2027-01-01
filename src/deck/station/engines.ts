@@ -1,5 +1,5 @@
 import { ModuleType } from '../../engine/types.ts';
-import { dislikes, likes, room } from './room.ts';
+import { link, room, touch } from './room.ts';
 
 const { Engine } = ModuleType;
 
@@ -8,19 +8,19 @@ const { Engine } = ModuleType;
  * Slim tails cost little space, wide ones a lot. Sorted by size.
  */
 export const ROOMS = [
-  room(Engine, 'Aerosol Thruster', ['#', '#'], '00N', 4),
-  room(Engine, 'Bottle Rocket', ['#', '#', '#'], '00N 00W 00E', 4, likes(ModuleType.Tank)),
-  room(Engine, 'Lit Stovepipe', ['#', '#', '#', '#'], '00N 00W 00E', 5),
-  room(Engine, 'Two-Stroke Wonder', ['.#.', '###'], '01N 21N', 5, dislikes(ModuleType.Garden)),
-  room(Engine, 'Bungee-Corded Boosters', ['##', '##'], '00N 10N', 6),
-  room(Engine, 'Dented Funnel', ['.##.', '####'], '01N 31N', 4, likes(ModuleType.Reactor)),
-  room(Engine, 'Leaf Blower, Modified', ['##', '##', '##'], '00N 10N', 6, dislikes(ModuleType.Quarters)),
+  room(Engine, 'Aerosol Thruster', ['#', '#'], '00N', 4, link(3, ModuleType.Tank)),
+  room(Engine, 'Bottle Rocket', ['#', '#', '#'], '00N 00W 00E', 4, link(2, ModuleType.Quarters, ModuleType.Tank)),
+  room(Engine, 'Lit Stovepipe', ['#', '#', '#', '#'], '00N 00W 00E', 5, touch(-1, ModuleType.Quarters, ModuleType.Tank, ModuleType.Garden)),
+  room(Engine, 'Two-Stroke Wonder', ['.#.', '###'], '01N 21N', 5),
+  room(Engine, 'Bungee-Corded Boosters', ['##', '##'], '00N 10N', 6, touch(3, ModuleType.Engine)),
+  room(Engine, 'Dented Funnel', ['.##.', '####'], '01N 31N', 4, link(2, ModuleType.Reactor)),
+  room(Engine, 'Leaf Blower, Modified', ['##', '##', '##'], '00N 10N', 6, touch(-2, ModuleType.Garden)),
   room(Engine, 'Muffler, No Warranty', ['#...#', '#####'], '00N 21N 40N', 6),
-  room(Engine, 'Surplus Nose Cone', ['..#..', '.###.', '#####'], '20N 11W 31E', 6, dislikes(ModuleType.Garden)),
-  room(Engine, 'Rusty Afterburner', ['#####', '#####'], '20N 00W 40E', 6),
-  room(Engine, 'Long Haul Clunker', ['##', '##', '##', '##', '##', '##'], '00N 10N', 6, likes(ModuleType.Tank)),
-  room(Engine, 'Tapered Regret', ['..##..', '.####.', '######'], '11N 41N 02W 52E', 7),
-  room(Engine, 'Big Bad Backfire', ['###', '###', '###', '###', '###'], '10N 01W 21E', 8, dislikes(ModuleType.Quarters)),
-  room(Engine, 'Overdue Freight Pusher', ['###', '###', '###', '###', '###', '###'], '10N 02W 22E', 8, likes(ModuleType.Reactor)),
-  room(Engine, 'Salvaged Booster Block', ['#####', '#####', '#####', '#####'], '20N 01W 41E', 8),
+  room(Engine, 'Surplus Nose Cone', ['..#..', '.###.', '#####'], '20N 11W 31E', 6),
+  room(Engine, 'Rusty Afterburner', ['#####', '#####'], '20N 00W 40E', 6, link(2, ModuleType.Tank, ModuleType.Reactor)),
+  room(Engine, 'Long Haul Clunker', ['##', '##', '##', '##', '##', '##'], '00N 10N', 6, link(2, ModuleType.Quarters)),
+  room(Engine, 'Tapered Regret', ['..##..', '.####.', '######'], '11N 41N 02W 52E', 7, link(1, ModuleType.Quarters, ModuleType.Tank, ModuleType.Reactor)),
+  room(Engine, 'Big Bad Backfire', ['###', '###', '###', '###', '###'], '10N 01W 21E', 8, touch(-1, ModuleType.Quarters, ModuleType.Garden)),
+  room(Engine, 'Overdue Freight Pusher', ['###', '###', '###', '###', '###', '###'], '10N 02W 22E', 8, link(1, ModuleType.Quarters, ModuleType.Reactor)),
+  room(Engine, 'Salvaged Booster Block', ['#####', '#####', '#####', '#####'], '20N 01W 41E', 8, touch(2, ModuleType.Engine)),
 ];

@@ -2,7 +2,7 @@
 import { buildOrientations, type Orientations } from './geometry/orientations.ts';
 import { MAX_PIECES, STATION_SIZE } from './geometry/station.ts';
 import { HUB, TUBES } from './pieces.ts';
-import type { Config, PricingRule } from './types.ts';
+import type { Config, Icons, ModuleDef, ModuleType, PricingRule } from './types.ts';
 
 export const SLOTS = 5;
 export const TYPES = 5;
@@ -48,14 +48,23 @@ export interface Rules {
   readonly stateSize: number;
   readonly moduleType: Int32Array;
   readonly modulePoints: Int32Array;
-  readonly namedType: Int32Array;
-  readonly namedSign: Int32Array; // 0 if the module names no type
+  /** [module * TYPES + type]: what the module scores per module of that type it touches, or is linked to. */
+  readonly touchPoints: Int32Array;
+  readonly linkPoints: Int32Array;
+  readonly wantsTouch: Uint8Array; // by module: 1 if it has such icons
+  readonly wantsLink: Uint8Array;
   // Scratch buffers, so that nothing is allocated while playing.
   readonly gains: Int32Array; // what PricingRule.settle writes
   readonly sealed: Int32Array; // what placePiece writes
 }
 
 export const playerAt = (rules: Rules, seat: number) => rules.playersAt + seat * rules.playerSize;
+
+const iconTable = (modules: readonly ModuleDef[], by: Icons['by']) =>
+  Int32Array.from({ length: modules.length * TYPES }, (_, i) => {
+    const { icons } = modules[Math.floor(i / TYPES)]!;
+    return icons?.by === by && icons.types.includes((i % TYPES) as ModuleType) ? icons.points : 0;
+  });
 
 /** `playerSize` lets the search keep a handle where the station would be. */
 export function createRules(config: Config, pricing: PricingRule, playerSize = PLAYER_SIZE): Rules {
@@ -73,8 +82,10 @@ export function createRules(config: Config, pricing: PricingRule, playerSize = P
     stateSize: playersAt + players * playerSize,
     moduleType: Int32Array.from(modules, (m) => m.type),
     modulePoints: Int32Array.from(modules, (m) => m.points),
-    namedType: Int32Array.from(modules, (m) => m.names?.type ?? 0),
-    namedSign: Int32Array.from(modules, (m) => m.names?.sign ?? 0),
+    touchPoints: iconTable(modules, 'touch'),
+    linkPoints: iconTable(modules, 'link'),
+    wantsTouch: Uint8Array.from(modules, (m) => (m.icons?.by === 'touch' ? 1 : 0)),
+    wantsLink: Uint8Array.from(modules, (m) => (m.icons?.by === 'link' ? 1 : 0)),
     gains: new Int32Array(players),
     sealed: new Int32Array(MAX_PIECES),
   };

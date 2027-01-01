@@ -27,7 +27,7 @@ function build(type: ModuleType, rows: readonly Row[]): ModuleDef[] {
     name,
     type,
     points,
-    names: names === '' ? null : names === '+' ? { type: LIKES[type]!, sign: 1 } : { type: HATES[type]!, sign: -1 },
+    icons: names === '' ? null : { points: names === '+' ? 2 : -2, by: 'touch', types: [(names === '+' ? LIKES : HATES)[type]!] },
     cells: outline.split('/').flatMap((line, y) => [...line].flatMap((c, x) => (c === '#' ? [[x, y] as const] : []))),
     hatches: doors.split(' ').map((h) => [Number(h[0]), Number(h[1]), SIDES[h[2]!]!] as const),
   }));

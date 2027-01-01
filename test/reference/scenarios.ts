@@ -24,13 +24,13 @@ const tube = (shape: number, t: number, x: number, y: number): Action => encodeP
 const east = (slot: number): Action => buy(slot, 0, 17, 16);
 const west = (slot: number): Action => buy(slot, 2, 13, 15);
 
-const dom = (type: ModuleType, hatches: string, points: number, names: ModuleDef['names'] = null) =>
-  module(type, ['##'], hatches, points, names);
+const dom = (type: ModuleType, hatches: string, points: number, icons: ModuleDef['icons'] = null) =>
+  module(type, ['##'], hatches, points, icons);
 
 /** Indices 0-4: one module of each type. 5-9 and 10-14: two more of each. */
 const plain: readonly ModuleDef[] = [
-  dom(0, '00W', 4, { type: 1, sign: 1 }),
-  dom(1, '00W', 3, { type: 0, sign: -1 }),
+  dom(0, '00W', 4, { points: 2, by: 'touch', types: [1] }),
+  dom(1, '00W', 3, { points: -2, by: 'touch', types: [0] }),
   dom(2, '00W', 5),
   dom(3, '00W 10E', 2),
   dom(4, '00W', 1),

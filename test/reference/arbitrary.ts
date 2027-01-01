@@ -31,13 +31,13 @@ export function shuffled<T>(items: readonly T[], random: Random): T[] {
 
 /** A module from rows of '#' and hatches written as "xy" + side, e.g. module(2, ['##'], '00W 10E'). */
 export function module(
-  type: ModuleType, picture: readonly string[], hatches: string, points = 0, names: ModuleDef['names'] = null,
+  type: ModuleType, picture: readonly string[], hatches: string, points = 0, icons: ModuleDef['icons'] = null,
 ): ModuleDef {
   return {
     name: `${type} ${picture.join('/')} ${hatches}`,
     type,
     points,
-    names,
+    icons,
     cells: picture.flatMap((line, y) => [...line].flatMap((c, x) => (c === '#' ? [[x, y] as const] : []))),
     hatches: hatches.split(' ').map((h) => [Number(h[0]), Number(h[1]), 'NESW'.indexOf(h[2]!) as Side] as const),
   };
@@ -59,6 +59,15 @@ function randomCells(random: Random, size: number): [number, number][] {
     if (nx >= 0 && nx < 6 && ny >= 0 && ny < 4 && !cells.some((c) => c[0] === nx && c[1] === ny)) cells.push([nx, ny]);
   }
   return cells;
+}
+
+function randomIcons(random: Random): ModuleDef['icons'] {
+  if (random(3) === 0) return null;
+  return {
+    by: random(2) === 0 ? 'link' : 'touch',
+    points: (random(3) + 1) * (random(2) === 0 ? -1 : 1),
+    types: shuffled<ModuleType>([0, 1, 2, 3, 4], random).slice(0, 1 + random(3)),
+  };
 }
 
 function randomModule(random: Random, type: ModuleType, style: SetStyle): ModuleDef {
@@ -97,14 +106,14 @@ function randomModule(random: Random, type: ModuleType, style: SetStyle): Module
       }
     }
   }
-  const names = random(2) === 0 ? null : { type: random(5) as ModuleType, sign: (random(3) === 0 ? -1 : 1) as 1 | -1 };
+  const icons = randomIcons(random);
   const exhausts = ([0, 1, 2, 3] as const).filter((exhaust) => {
     const closed = behind({ cells, hatches, exhaust });
     return hatches.every(([x, y, side]) => side !== exhaust
       && !closed.some((c) => c[0] === x + STEP[side]![0] && c[1] === y + STEP[side]![1]));
   });
   const exhaust = random(type === 3 ? 4 : 12) > (type === 3 ? 2 : 0) || exhausts.length === 0 ? undefined : exhausts[random(exhausts.length)]!;
-  return { name: `r${type}`, type, points: random(10), names, cells, hatches, ...(exhaust !== undefined && { exhaust }) };
+  return { name: `r${type}`, type, points: random(10), icons, cells, hatches, ...(exhaust !== undefined && { exhaust }) };
 }
 
 export interface Scenario {
@@ -160,7 +169,6 @@ export function randomScenario(seed: number): Scenario {
       scavengeCoins: 1 + random(8),
       tubeCost: random(5),
       engineCoinsPerHatch: random(4),
-      neighbourPoints: random(4),
       contractFirst: random(8),
       contractLater: random(4),
       demandPoints: random(6),

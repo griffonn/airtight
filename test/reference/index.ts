@@ -9,7 +9,7 @@ import {
 } from '../../src/engine/types.ts';
 import { HUB, STEP, TUBES, TUBE_SHAPES, behind, opposite, orientations } from './geometry.ts';
 import {
-  airtightModules, birds, blockedHatches, bounds, cellKey, connections, emptyNeighbours, groupHug, hasLoop, occupancy,
+  airtightModules, birds, blockedHatches, bounds, cellKey, connections, emptyNeighbours, groupHug, hasLoop, linked, occupancy,
   oneOfEach, pieceAt, place, touching, type Piece,
 } from './station.ts';
 
@@ -374,10 +374,11 @@ export class Reference implements ReferenceGame {
         if (piece.kind !== 'module') return;
         const def = modules[piece.def]!;
         printed += def.points;
-        if (def.names) {
-          const { type, sign } = def.names;
-          const n = [...touch[i]!].filter((j) => pieces[j]!.kind === 'module' && modules[pieces[j]!.def]!.type === type).length;
-          neighbours += sign * this.config.neighbourPoints * n;
+        if (def.icons) {
+          const { points, by, types } = def.icons;
+          const others = by === 'link' ? linked(pieces, i) : touch[i]!;
+          const n = [...others].filter((j) => pieces[j]!.kind === 'module' && types.includes(modules[pieces[j]!.def]!.type)).length;
+          neighbours += points * n;
         }
         if (sealed.has(i) && def.type === ModuleType.Quarters) quarters += Math.min(4, touch[i]!.size);
         if (sealed.has(i) && def.type === ModuleType.Garden) gardens += Math.min(4, emptyNeighbours(pieces, i));

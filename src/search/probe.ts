@@ -19,7 +19,7 @@ import {
 } from '../engine/layout.ts';
 import { BREATH } from '../engine/contracts.ts';
 import { moduleOfShape } from '../engine/pieces.ts';
-import { airtightPoints, countAround, scorePiece } from '../engine/scoring.ts';
+import { airtightPoints, countAround, countIcons, linkedThrough, scorePiece } from '../engine/scoring.ts';
 import { place, seal } from '../engine/turn.ts';
 
 export interface Probe {
@@ -36,7 +36,7 @@ export function createProbe(rules: Rules, estimate: Estimate, player: number, si
   const { parts } = estimate;
   const table = rules.orientations;
   const station = player + STATION;
-  const { neighbourPoints } = rules.config;
+  const { touchPoints, linkPoints, wantsLink } = rules;
 
   let s: State = new Int32Array(size);
   /** Equal to `s` between calls. */
@@ -55,6 +55,8 @@ export function createProbe(rules: Rules, estimate: Estimate, player: number, si
   const arounds = new Int32Array(MAX_PIECES);
   const hugs = new Int32Array(MAX_PIECES); // modules touching it
   const seals = new Float64Array(MAX_PIECES); // the estimate's sealWorth
+  const reach = new Int32Array(2 * MAX_PIECES); // two words each: the pieces it is linked to
+  const reached = new Int32Array(2);
   const ofType = new Int32Array(TYPES);
   let pair = 0;
   let hug = 0;
@@ -101,6 +103,9 @@ export function createProbe(rules: Rules, estimate: Estimate, player: number, si
       empties[piece] = one[Open.Hatches]!;
       arounds[piece] = module < 0 ? 0 : countAround(rules, s, station, piece, type);
       seals[piece] = sealWorth();
+      linkedThrough(s, station, piece, reached);
+      reach[2 * piece] = reached[0]!;
+      reach[2 * piece + 1] = reached[1]!;
       if (module < 0) continue;
       const nextLow = touchingPieces(s, station, piece, 0);
       const nextHigh = touchingPieces(s, station, piece, 1);
@@ -123,6 +128,30 @@ export function createProbe(rules: Rules, estimate: Estimate, player: number, si
       cells += popCount(rotateLeft(table.halo[other * HALO_ROWS + row]!, left) & rotateLeft(table.rows[record * MAX_SIZE + r]!, x));
     }
     return cells;
+  }
+
+  /**
+   * What new links are worth: everything in the set of pieces is now linked to everything else in it, and to the new
+   * module if there is one (module >= 0). Tubes in the set do not count.
+   */
+  function newLinks(low: number, high: number, module: number, type: number): number {
+    let worth = module >= 0 && wantsLink[module] ? countIcons(s, player, linkPoints, module, low, high) : 0;
+    for (let word = 0; word < 2; word++) {
+      for (let set = word === 0 ? low : high; set !== 0; set &= set - 1) {
+        const piece = 32 * word + lowestBit(set);
+        if (types[piece]! < 0) continue;
+        const other = moduleOfShape(shapes[piece]!);
+        if (!wantsLink[other]) continue;
+        // A new module joins no two others; a new tube joins all it leads to.
+        if (module >= 0) worth += linkPoints[other * TYPES + type]!;
+        else {
+          const bit = 1 << (piece & 31);
+          worth += countIcons(s, player, linkPoints, other,
+            low & ~reach[2 * piece]! & ~(word === 0 ? bit : 0), high & ~reach[2 * piece + 1]! & ~(word === 1 ? bit : 0));
+        }
+      }
+    }
+    return worth;
   }
 
   /** Whether the space behind the piece's exhaust takes away a cell that an open hatch faces. */
@@ -202,22 +231,29 @@ export function createProbe(rules: Rules, estimate: Estimate, player: number, si
     let same = 0;
     let most = hug;
     let sealed = 0;
-    const names = module >= 0 && rules.namedSign[module] !== 0 ? rules.namedType[module]! : -1;
+    let linkLow = 0;
+    let linkHigh = 0;
     for (let i = 0; i < touching; i++) {
       const piece = touched[i]!;
       const cover = covered[piece]!;
       const meets = met[piece]!;
       covered[piece] = met[piece] = 0;
       hatches -= cover;
-      if (meets > 0) links++;
+      if (meets > 0) {
+        links++;
+        if (types[piece]! < 0) {
+          linkLow |= reach[2 * piece]!;
+          linkHigh |= reach[2 * piece + 1]!;
+        } else if (piece < 32) linkLow |= 1 << piece;
+        else linkHigh |= 1 << (piece & 31);
+      }
       kept[i] = seals[piece]!;
       const its = types[piece]!;
       if (its < 0) continue;
       modules++;
-      if (its === names) score += rules.namedSign[module]! * neighbourPoints;
       if (type >= 0) {
         const other = moduleOfShape(shapes[piece]!);
-        if (rules.namedType[other] === type) score += rules.namedSign[other]! * neighbourPoints;
+        score += touchPoints[module * TYPES + its]! + touchPoints[other * TYPES + type]!;
         if (its === type) same++;
         if (hugs[piece]! + 1 > most) most = hugs[piece]! + 1;
       }
@@ -233,6 +269,9 @@ export function createProbe(rules: Rules, estimate: Estimate, player: number, si
       parts.openShape(shapes[piece]!, left, empties[piece]! - cover, around, one);
       seals[piece] = sealWorth();
     }
+
+    // A tube with one link leads nowhere new.
+    if (links > (module < 0 ? 1 : 0)) score += newLinks(linkLow, linkHigh, module, type);
 
     seals[count] = 0;
     if (module >= 0) {

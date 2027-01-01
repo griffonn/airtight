@@ -4,6 +4,7 @@ import { contextOf } from '../src/bots/bot.ts';
 import { createEstimate } from '../src/bots/estimate.ts';
 import { weightsFor } from '../src/bots/weights.ts';
 import { MODULES } from '../src/deck/modules.ts';
+import { MODULES as STATION_DECK } from '../src/deck/station/index.ts';
 import {
   actionKind, ActionKind, actionSlot, createEngine, createRandom, dealFromSeed, defaultConfig, END_TURN, Phase,
   type Engine, type ModuleDef, type State,
@@ -75,7 +76,7 @@ describe('the tree', () => {
 describe('the compact game', () => {
   for (const players of [2, 3, 4]) {
     it(`gives the same search as the plain one for ${players} players`, () => {
-      const engine = engineFor(players);
+      const engine = engineFor(players, players === 3 ? MODULES : STATION_DECK);
       const guide = createGuide(engine, {
         simulations: 0, c: C, draw: 0, keep: 2, tubes: 3, tags: 'all', rootTags: 'all', leaf: 'round', rounds: 1, finish: true,
         scale: 15,
@@ -97,7 +98,7 @@ describe('the compact game', () => {
   }
 
   it('scores piece by piece what the engine scores for the station', () => {
-    const engine = engineFor(4);
+    const engine = engineFor(4, STATION_DECK);
     const { rules } = contextOf(engine);
     const out = new Int32Array(PARTS);
     for (const state of positions(engine, 50_180_000, 3)) {
@@ -112,7 +113,7 @@ describe('the compact game', () => {
   });
 
   it('values placements exactly as the estimate does once they are made', () => {
-    for (const [players, modules] of [[2, MODULES], [4, MODULES], [2, EXHAUSTS], [3, EXHAUSTS]] as const) {
+    for (const [players, modules] of [[2, MODULES], [4, MODULES], [2, EXHAUSTS], [3, EXHAUSTS], [2, STATION_DECK], [4, STATION_DECK]] as const) {
       const engine = engineFor(players, modules);
       const { rules } = contextOf(engine);
       const estimate = createEstimate(rules, weightsFor(players));
@@ -140,7 +141,7 @@ describe('the compact game', () => {
             expect(probe.worth(TUBE_SHAPES + actionSlot(action), action, 0)).toBe(estimate.parts.valueWith(after, player, seat, 0));
             tried++;
           }
-          for (let module = 0; module < MODULES.length; module += 7) {
+          for (let module = 0; module < modules.length; module += 7) {
             const free = state.slice();
             free[SHELF] = module;
             const paid = free.slice(0, player + PLAYER_SIZE);
@@ -164,7 +165,7 @@ describe('the compact game', () => {
       }
       expect(tried).toBeGreaterThan(1000);
     }
-  }, 120_000);
+  }, 240_000);
 });
 
 describe('the search bot', () => {

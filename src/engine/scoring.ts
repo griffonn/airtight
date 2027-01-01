@@ -1,10 +1,10 @@
 /** The final score, in the order of the rules page. Also used mid-game: "if the game ended now". */
-import { popCount } from './geometry/bits.ts';
+import { lowestBit, popCount } from './geometry/bits.ts';
 import {
-  blockedHatches, emptyNeighbourCells, pieceCount, pieceShape, touchingPieces, unmetHatches,
+  blockedHatches, emptyNeighbourCells, linkedPieces, pieceCount, pieceShape, touchingPieces, unmetHatches,
 } from './geometry/station.ts';
 import {
-  COINS, CONTRACT_POINTS, CONTRACTS_IN_PLAY, DEMAND, DEMANDED, OF_TYPE, playerAt, STATION, type Rules,
+  COINS, CONTRACT_POINTS, CONTRACTS_IN_PLAY, DEMAND, DEMANDED, OF_TYPE, playerAt, STATION, TYPES, type Rules,
 } from './layout.ts';
 import { moduleOfShape } from './pieces.ts';
 import { ModuleType } from './types.ts';
@@ -27,14 +27,61 @@ function demandPoints(rules: Rules, s: Int32Array, seat: number): number {
   return points;
 }
 
-/** What a module scores for the neighbours it names. */
-function neighbourPoints(rules: Rules, s: Int32Array, player: number, piece: number, module: number): number {
-  const sign = rules.namedSign[module]!;
-  if (sign === 0) return 0;
-  const named = player + OF_TYPE + 2 * rules.namedType[module]!;
-  const touching = popCount(touchingPieces(s, player + STATION, piece, 0) & s[named]!)
-    + popCount(touchingPieces(s, player + STATION, piece, 1) & s[named + 1]!);
-  return sign * rules.config.neighbourPoints * touching;
+/**
+ * Writes the set of pieces a piece is linked to: those its hatches meet, and on from tubes and the hub, not from
+ * modules. The tubes on the way are in it as well.
+ */
+export function linkedThrough(s: Int32Array, station: number, piece: number, out: Int32Array): void {
+  let low = linkedPieces(s, station, piece, 0);
+  let high = linkedPieces(s, station, piece, 1);
+  let todoLow = low;
+  let todoHigh = high;
+  while ((todoLow | todoHigh) !== 0) {
+    let next: number;
+    if (todoLow !== 0) {
+      next = lowestBit(todoLow);
+      todoLow &= todoLow - 1;
+    } else {
+      next = 32 + lowestBit(todoHigh);
+      todoHigh &= todoHigh - 1;
+    }
+    if (moduleOfShape(pieceShape(s, station, next)) >= 0) continue;
+    const moreLow = linkedPieces(s, station, next, 0) & ~low;
+    const moreHigh = linkedPieces(s, station, next, 1) & ~high;
+    low |= moreLow;
+    high |= moreHigh;
+    todoLow |= moreLow;
+    todoHigh |= moreHigh;
+  }
+  // A chain of tubes can lead back.
+  if (piece < 32) low &= ~(1 << piece);
+  else high &= ~(1 << (piece & 31));
+  out[0] = low;
+  out[1] = high;
+}
+
+const linked = new Int32Array(2);
+
+/** What a module scores for its icons. */
+function iconPoints(rules: Rules, s: Int32Array, player: number, piece: number, module: number): number {
+  const station = player + STATION;
+  if (rules.wantsTouch[module]) {
+    return countIcons(s, player, rules.touchPoints, module, touchingPieces(s, station, piece, 0), touchingPieces(s, station, piece, 1));
+  }
+  if (!rules.wantsLink[module]) return 0;
+  linkedThrough(s, station, piece, linked);
+  return countIcons(s, player, rules.linkPoints, module, linked[0]!, linked[1]!);
+}
+
+/** The points of a module's row in `table` for the modules in a set of pieces. */
+export function countIcons(s: Int32Array, player: number, table: Int32Array, module: number, low: number, high: number): number {
+  let points = 0;
+  for (let t = 0; t < TYPES; t++) {
+    const each = table[module * TYPES + t]!;
+    if (each === 0) continue;
+    points += each * (popCount(low & s[player + OF_TYPE + 2 * t]!) + popCount(high & s[player + OF_TYPE + 2 * t + 1]!));
+  }
+  return points;
 }
 
 /** What the airtight bonus of quarters and gardens counts: neighbours, or empty cells next to it. 0 for other types. */
@@ -46,12 +93,12 @@ export function countAround(rules: Rules, s: Int32Array, station: number, piece:
 
 export const airtightPoints = (unmet: number, around: number) => (unmet === 0 ? Math.min(4, around) : 0);
 
-/** What `scoreStation` counts for one piece: it can change only when another piece touches it. */
+/** What `scoreStation` counts for one piece: it can change when another piece touches it, or links it to something. */
 export function scorePiece(rules: Rules, s: Int32Array, player: number, piece: number): number {
   const station = player + STATION;
   const module = moduleOfShape(pieceShape(s, station, piece));
   if (module < 0) return 0;
-  const points = rules.modulePoints[module]! + neighbourPoints(rules, s, player, piece, module);
+  const points = rules.modulePoints[module]! + iconPoints(rules, s, player, piece, module);
   if (unmetHatches(s, station, piece) !== 0) return points;
   return points + airtightPoints(0, countAround(rules, s, station, piece, rules.moduleType[module]!));
 }
@@ -67,13 +114,7 @@ export function scoreStation(rules: Rules, s: Int32Array, seat: number, out: Int
     const module = moduleOfShape(pieceShape(s, station, piece));
     if (module < 0) continue;
     printed += rules.modulePoints[module]!;
-    const sign = rules.namedSign[module]!;
-    if (sign !== 0) {
-      const named = player + OF_TYPE + 2 * rules.namedType[module]!;
-      const touching = popCount(touchingPieces(s, station, piece, 0) & s[named]!)
-        + popCount(touchingPieces(s, station, piece, 1) & s[named + 1]!);
-      neighbours += sign * rules.config.neighbourPoints * touching;
-    }
+    neighbours += iconPoints(rules, s, player, piece, module);
     if (unmetHatches(s, station, piece) !== 0) continue;
     const type = rules.moduleType[module]!;
     if (type === ModuleType.Quarters) {

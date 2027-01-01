@@ -42,7 +42,13 @@ function moduleProblem(m: ModuleDef): string | null {
   }
   if (!TYPE_NAMES[m.type]) return 'has an unknown type';
   if (!Number.isInteger(m.points)) return 'has points that are not whole';
-  if (m.names && !(TYPE_NAMES[m.names.type] && (m.names.sign === 1 || m.names.sign === -1))) return 'names something unknown';
+  if (m.icons) {
+    const { points, by, types } = m.icons;
+    if (by !== 'link' && by !== 'touch') return 'has icons that count something unknown';
+    if (!Number.isInteger(points) || points === 0) return 'has icons without a whole value';
+    if (types.length < 1 || types.length > 3 || new Set(types).size !== types.length) return 'needs icons for 1 to 3 different types';
+    if (types.some((t) => !TYPE_NAMES[t])) return 'has an icon for an unknown type';
+  }
   return null;
 }
 
@@ -53,7 +59,7 @@ export function validate(config: Config, pricing: PricingRule): void {
   if (![2, 3, 4].includes(config.players)) fail(`players must be 2, 3 or 4, not ${config.players}`);
   if (config.mode !== pricing.id) fail(`mode "${config.mode}" does not match the pricing rule "${pricing.id}"`);
   const numbers = [
-    'bountyPerRound', 'deckPerPlayer', 'startCoins', 'scavengeCoins', 'tubeCost', 'engineCoinsPerHatch', 'neighbourPoints',
+    'bountyPerRound', 'deckPerPlayer', 'startCoins', 'scavengeCoins', 'tubeCost', 'engineCoinsPerHatch',
     'contractFirst', 'contractLater', 'demandPoints', 'coinsPerPoint',
   ] as const;
   for (const name of numbers) if (!isCount(config[name])) fail(`${name} must be a whole number of at least 0, not ${config[name]}`);

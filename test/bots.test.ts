@@ -127,7 +127,7 @@ function card(type: ModuleType, picture: string[], hatches: string, points: numb
     name: `${picture.join('/')} ${hatches} ${points}`,
     type,
     points,
-    names: null,
+    icons: null,
     cells: picture.flatMap((row, y) => [...row].flatMap((c, x) => (c === '#' ? [[x, y] as const] : []))),
     hatches: hatches.split(' ').map((h) => [Number(h[0]), Number(h[1]), SIDES[h[2]!]!] as const),
   };

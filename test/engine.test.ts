@@ -15,7 +15,7 @@ function mod(type: ModuleType, picture: string[], hatches: string, extra: Partia
     name: `${type} ${picture.join('/')} ${hatches}`,
     type,
     points: 3,
-    names: null,
+    icons: null,
     cells: picture.flatMap((row, y) => [...row].flatMap((c, x) => (c === '#' ? [[x, y] as const] : []))),
     hatches: hatches.split(' ').map((h) => [Number(h[0]), Number(h[1]), SIDES[h[2]!]!] as const),
     ...extra,
@@ -587,8 +587,8 @@ describe('final score', () => {
   });
 
   it('counts printed points, neighbours, airtight quarters and gardens, demand and coins', () => {
-    const quarters = mod(Quarters, ['##'], '10E', { points: 4, names: { type: Garden, sign: 1 } });
-    const garden = mod(Garden, ['##'], '00N', { points: 7, names: { type: Quarters, sign: -1 } });
+    const quarters = mod(Quarters, ['##'], '10E', { points: 4, icons: { points: 2, by: 'touch', types: [Garden] } });
+    const garden = mod(Garden, ['##'], '00N', { points: 7, icons: { points: -2, by: 'touch', types: [Quarters] } });
     const t = game([quarters, garden], { deal: { demand: [Quarters, Reactor] } }).tag().do(buy(0, WEST));
     // Airtight quarters touching only the hub.
     expect(t.engine.scores(t.state)[0]).toMatchObject({ printed: 4, quarters: 1, demand: 4, coins: 2, neighbours: 0 });
@@ -608,9 +608,9 @@ describe('final score', () => {
   });
 
   it('scores named neighbours once per distinct touching module', () => {
-    const likesGardens = mod(Quarters, ['##'], '10E 00S 00N', { names: { type: Garden, sign: 1 } });
-    const likesQuarters = mod(Garden, ['##'], '00N', { names: { type: Quarters, sign: 1 } });
-    const dislikesQuarters = mod(Garden, ['##'], '00S', { names: { type: Quarters, sign: -1 } });
+    const likesGardens = mod(Quarters, ['##'], '10E 00S 00N', { icons: { points: 2, by: 'touch', types: [Garden] } });
+    const likesQuarters = mod(Garden, ['##'], '00N', { icons: { points: 2, by: 'touch', types: [Quarters] } });
+    const dislikesQuarters = mod(Garden, ['##'], '00S', { icons: { points: -2, by: 'touch', types: [Quarters] } });
     const t = game([likesGardens, likesQuarters, dislikesQuarters], { config: { startCoins: 100 } });
     const neighbours = () => t.engine.scores(t.state)[0]!.neighbours;
     for (const [slot, place] of [WEST, [13, 16] as const, [13, 14] as const].entries()) {
@@ -622,6 +622,39 @@ describe('final score', () => {
       t.do(END_TURN);
       if (t.view.phase === Phase.Turn) t.scavengeAndEnd();
     }
+  });
+
+  it('scores links through tubes and the hub, but not through modules', () => {
+    const icons = { points: 3, by: 'link', types: [Garden, Tank] } as const;
+    const wants = mod(Quarters, ['##'], '10E', { icons });
+    const garden = mod(Garden, ['##'], '00N');
+    const t = game([wants, garden, mod(Tank, ['##'], '00W 10E'), mod(Garden, ['##'], '00W')], { config: { startCoins: 100 } });
+    const neighbours = () => t.engine.scores(t.state)[0]!.neighbours;
+    const mine = (action: Action) => {
+      t.tag();
+      if (t.view.seat !== 0) t.scavengeAndEnd();
+      t.do(action);
+      const score = neighbours();
+      t.do(END_TURN);
+      if (t.view.phase === Phase.Turn) t.scavengeAndEnd();
+      return score;
+    };
+    expect(mine(buy(0, WEST))).toBe(0);
+    // Both meet the hub, and do not touch each other.
+    expect(mine(buy(1, SOUTH))).toBe(3);
+    // East of the hub.
+    expect(mine(buy(2, [17, 16]))).toBe(6);
+    // A second garden behind the tank is linked to the tank only.
+    expect(mine(buy(3, [19, 16]))).toBe(6);
+  });
+
+  it('refuses icons that make no sense', () => {
+    const bad = (icons: unknown) => () => game([mod(Tank, ['##'], '00W', { icons: icons as ModuleDef['icons'] })]);
+    expect(bad({ points: 0, by: 'link', types: [Tank] })).toThrow(/whole value/);
+    expect(bad({ points: 1, by: 'smell', types: [Tank] })).toThrow(/something unknown/);
+    expect(bad({ points: 1, by: 'link', types: [] })).toThrow(/1 to 3/);
+    expect(bad({ points: 1, by: 'link', types: [Tank, Tank] })).toThrow(/1 to 3/);
+    expect(bad({ points: 1, by: 'touch', types: [7] })).toThrow(/unknown type/);
   });
 
   it('gives demand points to every player with the most, at least one', () => {

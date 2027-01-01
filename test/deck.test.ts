@@ -83,7 +83,7 @@ describe.each(MODULES.map((m) => [m.name, m] as const))('%s', (_, m) => {
     expect(typeFromShape(m)).toBe(m.type);
     expect(m.name.length).toBeLessThanOrEqual(24);
     expect(Number.isInteger(m.points) && m.points >= 0).toBe(true);
-    expect(m.names?.type).not.toBe(m.type);
+    expect(m.icons?.types ?? []).not.toContain(m.type);
   });
 });
 
@@ -111,7 +111,7 @@ describe('deck', () => {
 
   it('names 8 per type: two of each friend liked, two of each foe disliked', () => {
     for (const t of TYPES) {
-      const named = ofType(t).flatMap((m) => (m.names ? [`${m.names.sign} ${m.names.type}`] : []));
+      const named = ofType(t).flatMap((m) => (m.icons ? [`${Math.sign(m.icons.points)} ${m.icons.types}`] : []));
       const expected = [[1, 1], [1, 4], [-1, 2], [-1, 3]].flatMap(([sign, step]) => {
         const one = `${sign} ${(t + step!) % 5}`;
         return [one, one];
@@ -124,7 +124,7 @@ describe('deck', () => {
   const PLACE = [0, 1, 0.8, 0.6, 0.4]; // chance of sealing, by hatch count
   const HATCH = [0, 1, 0, 0, 1];
   const bonus = (m: ModuleDef) => [3, 3, 2 / 3, (2 * m.hatches.length) / 3, 4][m.type]!;
-  const named = (m: ModuleDef) => (m.names ? (m.names.sign > 0 ? 1.5 : -1) : 0);
+  const named = (m: ModuleDef) => (m.icons ? (m.icons.points > 0 ? 1.5 : -1) : 0);
   const shape = (m: ModuleDef) => {
     const [w, h] = size(m.cells);
     return (m.cells.length - 4) / 2 + (m.cells.length / (w * h) < 0.6 ? 1 : 0);

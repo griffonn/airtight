@@ -100,9 +100,10 @@ export function report(modules: readonly ModuleDef[], changes: Partial<Config> =
     const points = ofType[t]!.map((m) => m.points);
     return row(n, [mean(points).toFixed(2), Math.min(...points), Math.max(...points)]);
   }));
-  for (const [label, sign] of [['likes', 1], ['dislikes', -1]] as const) {
+  for (const [label, by, sign] of [['links', 'link', 1], ['touch +', 'touch', 1], ['touch -', 'touch', -1]] as const) {
     lines.push('', row(label, TYPES.map((n) => n.slice(0, 7))), ...TYPES.map((n, t) =>
-      row(n, TYPES.map((_, other) => ofType[t]!.filter((m) => m.names?.sign === sign && m.names.type === other).length))));
+      row(n, TYPES.map((_, other) => ofType[t]!.filter(({ icons }) =>
+        icons?.by === by && Math.sign(icons.points) === sign && icons.types.includes(other as ModuleDef['type'])).length))));
   }
   return lines;
 }

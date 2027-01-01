@@ -15,19 +15,19 @@ import { ModuleType, type ModuleDef, type Side } from '../engine/types.ts';
 
 const { Quarters, Garden, Tank, Engine, Reactor } = ModuleType;
 
-type Names = ModuleDef['names'];
-type Row = readonly [name: string, picture: readonly string[], hatches: string, points: number, names: Names];
+type Icons = ModuleDef['icons'];
+type Row = readonly [name: string, picture: readonly string[], hatches: string, points: number, icons: Icons];
 
-const likes = (type: ModuleType): Names => ({ type, sign: 1 });
-const hates = (type: ModuleType): Names => ({ type, sign: -1 });
+const likes = (type: ModuleType): Icons => ({ points: 2, by: 'touch', types: [type] });
+const hates = (type: ModuleType): Icons => ({ points: -2, by: 'touch', types: [type] });
 const SIDES: Record<string, Side> = { N: 0, E: 1, S: 2, W: 3 };
 
 function build(type: ModuleType, rows: readonly Row[]): ModuleDef[] {
-  return rows.map(([name, picture, hatches, points, names]) => ({
+  return rows.map(([name, picture, hatches, points, icons]) => ({
     name,
     type,
     points,
-    names,
+    icons,
     cells: picture.flatMap((line, y) => [...line].flatMap((c, x) => (c === '#' ? [[x, y] as const] : []))),
     hatches: hatches.split(' ').map((h) => [Number(h[0]), Number(h[1]), SIDES[h[2]!]!] as const),
   }));

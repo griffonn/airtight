@@ -88,6 +88,24 @@ export function connections(pieces: readonly Piece[]): Set<number>[] {
   });
 }
 
+/**
+ * The other modules the module is linked to: their hatches meet, or a chain of tubes (the hub counts as one) leads from
+ * one to the other. A link never runs through a third module.
+ */
+export function linked(pieces: readonly Piece[], index: number): Set<number> {
+  const graph = connections(pieces);
+  const result = new Set<number>();
+  const reached = new Set([index]);
+  // A set visits the members added while it is being walked, so this is a flood fill.
+  for (const i of reached) {
+    for (const j of graph[i]!) {
+      if (pieces[j]!.kind !== 'module') reached.add(j);
+      else if (j !== index) result.add(j);
+    }
+  }
+  return result;
+}
+
 /** Distinct empty cells sharing an edge with the piece. */
 export function emptyNeighbours(pieces: readonly Piece[], index: number): number {
   const map = occupancy(pieces);

@@ -81,8 +81,17 @@ function problems(m: ModuleDef): string[] {
     const behind = new Set(exhaustCells(m.cells, m.exhaust ?? -1).map(String));
     if (m.hatches.some(([x, y, s]) => behind.has(`${x + DX[s]!},${y + DY[s]!}`))) found.push('hatch faces its own exhaust space');
   }
+  if (m.icons) {
+    const { points, by } = m.icons;
+    if (by === 'link' && points < 0) found.push('a link that costs points');
+    if (Math.abs(points) > 3) found.push('icons worth more than 3');
+    if (by === 'link' && m.hatches.length < 2 && m.icons.types.length > 1) found.push('one hatch for several links');
+    if (m.cells.length >= 12 && points > 2) found.push('a large room with a large bonus');
+  }
   return found;
 }
+
+const iconsOf = ({ icons }: ModuleDef) => (icons ? [icons.by, icons.points, ...[...icons.types].sort()].join(' ') : null);
 
 let wrong = 0;
 const seen = new Map<string, string>();
@@ -92,6 +101,8 @@ for (const m of rooms) {
   const id = `${m.type} ${design(lookOf(m))}`;
   if (seen.has(id)) list.push(`same design as ${seen.get(id)}`);
   if (names.has(m.name)) list.push('name used twice');
+  const twin = rooms.find((o) => o !== m && o.type === m.type && iconsOf(o) !== null && iconsOf(o) === iconsOf(m));
+  if (twin) list.push(`same icons as ${twin.name}`);
   seen.set(id, m.name);
   names.add(m.name);
   if (list.length > 0) {

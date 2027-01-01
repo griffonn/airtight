@@ -28,8 +28,15 @@ export interface ModuleDef extends Shape {
   readonly name: string;
   readonly type: ModuleType;
   readonly points: number;
-  /** The one type this module scores for when touching it, or null. */
-  readonly names: { readonly type: ModuleType; readonly sign: 1 | -1 } | null;
+  readonly icons: Icons | null;
+}
+
+/** A module scores `points` for each other module of one of the `types` that it touches, or is linked to. */
+export interface Icons {
+  readonly points: number;
+  /** Link: hatch to hatch, directly or through any chain of tubes and the hub. Touch: sharing a cell edge. */
+  readonly by: 'link' | 'touch';
+  readonly types: readonly ModuleType[];
 }
 
 /**
@@ -63,7 +70,6 @@ export interface Config {
   /** Whether buying a tube takes an action, like a purchase or scavenging. Free tubes never do. */
   readonly tubeTakesAction: boolean;
   readonly engineCoinsPerHatch: number;
-  readonly neighbourPoints: number;
   readonly contractFirst: number;
   readonly contractLater: number;
   readonly demandPoints: number;
