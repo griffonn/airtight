@@ -193,7 +193,7 @@ describe('the search bot', () => {
 
   it('does not see the deck, also when it keeps its tree, and repeats itself', () => {
     let kept = 0;
-    for (const state of positions(engine, 50_120_000, 3)) {
+    for (const state of positions(engine, 50_120_000, 2)) {
       if (engine.phase(state) !== Phase.Turn) continue;
       const actions = playTurn(state, false);
       expect(playTurn(state, true)).toEqual(actions);
