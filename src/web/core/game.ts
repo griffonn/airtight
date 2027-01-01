@@ -1,0 +1,270 @@
+/** Runs one game: applies actions, lets bots act, keeps the log, undo and what the engine's view leaves out. */
+import {
+  actionKind, ActionKind, actionSlot, createEngine, dealFromSeed, defaultConfig, END_TURN, Phase, stake,
+  tagsAction, type Action, type GameView, type ScoreBreakdown, type State,
+} from '../../engine/index.ts';
+import { MODULES } from '../../deck/station/index.ts';
+import type { BotRunner } from './bots.ts';
+import { SCORE_PARTS, TYPE_NAMES, TUBE_NAMES } from './text.ts';
+import type { Game, LogEntry, Preview, Price, SeatKind, Setup, Snapshot, Waiting } from './types.ts';
+
+export interface SavedGame {
+  readonly setup: Setup;
+  readonly actions: readonly Action[];
+}
+
+export interface GameOptions {
+  readonly bot: BotRunner;
+  /** Pause before a bot's action shows, ms. */
+  readonly botDelay?: number;
+  /** Actions of a saved game to replay. */
+  readonly actions?: readonly Action[];
+  readonly save?: (saved: SavedGame) => void;
+}
+
+/** All 120 tag orders, in the engine's numbering. */
+const PERMUTATIONS: number[][] = (function extend(prefix: number[]): number[][] {
+  if (prefix.length === 5) return [prefix];
+  return [1, 2, 3, 4, 5].filter((t) => !prefix.includes(t)).flatMap((t) => extend([...prefix, t]));
+})([]);
+
+interface Mark {
+  readonly state: State;
+  readonly actions: number;
+  readonly log: number;
+  readonly sealedAt: readonly ReadonlyMap<number, number>[];
+}
+
+export function createGame(setup: Setup, options: GameOptions): Game {
+  const players = setup.seats.length as 2 | 3 | 4;
+  const config = defaultConfig(players, MODULES);
+  const engine = createEngine(config);
+  const deal = dealFromSeed(config, setup.seed);
+  const state = engine.allocState();
+  engine.newGame(state, deal);
+
+  const actions: Action[] = [];
+  const log: LogEntry[] = [];
+  /** Per seat: piece index of an airtight garden -> the round it was sealed in. */
+  let sealedAt: Map<number, number>[] = setup.seats.map(() => new Map());
+  let undoStack: Mark[] = [];
+  const listeners = new Set<() => void>();
+  const legalBuffer = new Int32Array(engine.maxActions);
+  const kindOf = (seat: number): SeatKind => setup.seats[seat]!.kind;
+  const nameOf = (seat: number) => setup.seats[seat]!.name;
+  const humans = setup.seats.filter((s) => s.kind === 'human').length;
+  let lastHuman = Math.max(0, setup.seats.findIndex((s) => s.kind === 'human'));
+  /** The seat that has dismissed the handoff screen for its tags. */
+  let readySeat = -1;
+  let disposed = false;
+  let thinking = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let current: Snapshot;
+
+  const say = (round: number, seat: number | null, text: string) => log.push({ round, seat, text });
+
+  function waiting(): Waiting {
+    const seat = engine.seat(state);
+    if (seat < 0) return 'over';
+    if (kindOf(seat) !== 'human') return 'bot';
+    if (engine.phase(state) === Phase.Turn) return 'turn';
+    return humans > 1 && readySeat !== seat ? 'handoff' : 'tags';
+  }
+
+  function tomatoes(view: GameView): number[][] {
+    return view.players.map((player, seat) => player.pieces.map((piece, i) => {
+      const since = sealedAt[seat]!.get(i);
+      if (since === undefined) return 0;
+      const roundEnds = view.round - since + (view.phase === Phase.Over ? 1 : 0);
+      return Math.min(config.modules[piece.def]!.hatches.length + 1, 1 + roundEnds);
+    }));
+  }
+
+  function refresh(): void {
+    const actor = engine.seat(state);
+    const now = waiting();
+    if (now === 'tags' || now === 'turn') lastHuman = actor;
+    // On a shared device, never show one person's secret tags while someone else is tagging.
+    const hide = humans > 1 && actor >= 0 && engine.phase(state) === Phase.Tags;
+    const viewer = hide ? actor : lastHuman;
+    const view = engine.observe(state, viewer);
+    const legal = now === 'turn' ? Array.from(legalBuffer.subarray(0, engine.legalActions(state, legalBuffer))) : [];
+    current = {
+      config, setup, view, viewer, actor, waiting: now, legal,
+      scores: engine.scores(state),
+      contracts: deal.contracts,
+      demand: deal.demand,
+      tomatoes: tomatoes(view),
+      log: [...log],
+      canUndo: now === 'turn' && undoStack.length > 0,
+    };
+  }
+
+  function price(slot: number, seat: number, view = current.view): Price | null {
+    const item = view.shelf[slot];
+    if (!item || view.tags.some((t) => t === null)) return null;
+    const tags = Int32Array.from(view.tags.flatMap((t) => t!));
+    const gains = new Int32Array(players);
+    stake.settle(tags, 0, players, seat, slot, gains);
+    const own = tags[seat * 5 + slot]!;
+    const owner = gains.findIndex((g, i) => i !== seat && g > 0);
+    const rival = gains[owner]!;
+    const bounty = config.bountyPerRound * item.age;
+    const net = rival + own - bounty;
+    return { rival, owner, own, bounty, net, affordable: view.players[seat]!.coins >= net };
+  }
+
+  /** Applies one legal action and records what happened. */
+  function step(action: Action): void {
+    const actor = engine.seat(state);
+    const before = engine.view(state);
+    engine.apply(state, action);
+    actions.push(action);
+    const after = engine.view(state);
+    const round = before.round;
+
+    const kind = actionKind(action);
+    if (kind === ActionKind.Tags) {
+      if (after.phase === Phase.Turn) {
+        say(round, null, `Tags revealed. Order: ${after.order.map(nameOf).join(', ')}.`);
+      }
+    } else if (kind === ActionKind.Scavenge) {
+      say(round, actor, `scavenged ${config.scavengeCoins} coins`);
+    } else if (kind === ActionKind.Buy) {
+      const slot = actionSlot(action);
+      const def = config.modules[before.shelf[slot]!.module]!;
+      const p = price(slot, actor, before)!;
+      const parts = [`${p.rival} to ${nameOf(p.owner)}`, `${p.own} to the bank`, ...(p.bounty ? [`${p.bounty} bounty back`] : [])];
+      say(round, actor, `built ${def.name} (${TYPE_NAMES[def.type]}): paid ${parts.join(', ')}`);
+    } else if (kind === ActionKind.Tube) {
+      const free = before.players[actor]!.freeTubes > 0;
+      say(round, actor, `placed a ${TUBE_NAMES[actionSlot(action)]!.toLowerCase()} (${free ? 'free' : `${config.tubeCost} coins`})`);
+    }
+
+    if (kind === ActionKind.Buy || kind === ActionKind.Tube) {
+      after.players[actor]!.pieces.forEach((piece, i) => {
+        if (!piece.airtight || before.players[actor]!.pieces[i]?.airtight) return;
+        const def = config.modules[piece.def]!;
+        say(round, actor, `sealed ${def.name} airtight`);
+        if (def.type === 1) sealedAt[actor]!.set(i, round);
+      });
+      after.players[actor]!.contractPoints.forEach((points, i) => {
+        if (points && !before.players[actor]!.contractPoints[i]) say(round, actor, `completed a contract: +${points}`);
+      });
+    }
+    if (after.phase === Phase.Over) say(round, null, 'Game over.');
+    else if (after.round !== round) say(after.round, null, `Round ${after.round + 1} begins${after.lastRound ? ' (last round)' : ''}.`);
+  }
+
+  function changed(): void {
+    refresh();
+    options.save?.({ setup, actions: [...actions] });
+    for (const listener of [...listeners]) listener();
+    schedule();
+  }
+
+  function schedule(): void {
+    if (disposed || thinking || waiting() !== 'bot') return;
+    thinking = true;
+    timer = setTimeout(async () => {
+      const seat = engine.seat(state);
+      const copy = engine.allocState();
+      engine.copy(copy, state);
+      // A bot tags instantly; only its turns need to be watched.
+      const kind = kindOf(seat) as Exclude<SeatKind, 'human'>;
+      try {
+        const action = await options.bot({ players, state: copy, kind, seed: setup.seed, stream: 1000 + actions.length });
+        if (disposed) return;
+        thinking = false;
+        step(action);
+        changed();
+      } catch (error) {
+        thinking = false;
+        say(engine.view(state).round, seat, `bot failed: ${String(error)}`);
+        refresh();
+        for (const listener of [...listeners]) listener();
+      }
+    }, engine.phase(state) === Phase.Tags ? 0 : (options.botDelay ?? 700));
+  }
+
+  say(0, null, 'Round 1 begins.');
+  for (const action of options.actions ?? []) {
+    if (!engine.isLegal(state, action)) throw new Error('The saved game does not fit these rules');
+    step(action);
+  }
+  refresh();
+  queueMicrotask(schedule);
+
+  return {
+    snapshot: () => current,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    submitTags(tags) {
+      if (current.waiting !== 'tags') throw new Error('No tags expected');
+      const index = PERMUTATIONS.findIndex((p) => p.every((t, i) => t === tags[i]));
+      if (index < 0) throw new Error('Tags must be 1-5, each once');
+      const action = tagsAction(index);
+      undoStack = [];
+      readySeat = -1;
+      step(action);
+      changed();
+    },
+    act(action) {
+      if (current.waiting !== 'turn' || !engine.isLegal(state, action)) throw new Error('Illegal action');
+      if (action === END_TURN) undoStack = [];
+      else {
+        const copy = engine.allocState();
+        engine.copy(copy, state);
+        undoStack.push({ state: copy, actions: actions.length, log: log.length, sealedAt: sealedAt.map((m) => new Map(m)) });
+      }
+      step(action);
+      changed();
+    },
+    undo() {
+      const mark = current.canUndo ? undoStack.pop() : undefined;
+      if (!mark) return;
+      engine.copy(state, mark.state);
+      actions.length = mark.actions;
+      log.length = mark.log;
+      sealedAt = mark.sealedAt.map((m) => new Map(m));
+      changed();
+    },
+    ready() {
+      if (current.waiting !== 'handoff') return;
+      readySeat = engine.seat(state);
+      changed();
+    },
+    price: (slot, seat) => price(slot, seat),
+    preview(action): Preview {
+      const seat = engine.seat(state);
+      const copy = engine.allocState();
+      engine.copy(copy, state);
+      const before = engine.view(state);
+      const scoresBefore = engine.scores(state)[seat]!;
+      engine.apply(copy, action);
+      const after = engine.view(copy);
+      const scoresAfter = engine.scores(copy)[seat]!;
+      const score = Object.fromEntries(
+        [...SCORE_PARTS.map(([key]) => key), 'total' as const].map((key) => [key, scoresAfter[key] - scoresBefore[key]]),
+      ) as unknown as ScoreBreakdown;
+      const mine = before.players[seat]!;
+      const then = after.players[seat]!;
+      const placed = actionKind(action) === ActionKind.Tube && mine.freeTubes > 0 ? 1 : 0;
+      const usesAction = actionKind(action) === ActionKind.Buy || actionKind(action) === ActionKind.Scavenge;
+      return {
+        coins: after.players.map((p, i) => p.coins - before.players[i]!.coins),
+        score,
+        sealed: then.pieces.flatMap((p, i) => (p.airtight && !mine.pieces[i]?.airtight ? [i] : [])),
+        freeTubes: then.freeTubes - mine.freeTubes + placed,
+        extraActions: after.actionsLeft - before.actionsLeft + (usesAction ? 1 : 0),
+      };
+    },
+    dispose() {
+      disposed = true;
+      clearTimeout(timer);
+      listeners.clear();
+    },
+  };
+}
