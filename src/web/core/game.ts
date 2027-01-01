@@ -138,7 +138,7 @@ export function createGame(setup: Setup, options: GameOptions): Game {
       say(round, actor, `built ${def.name} (${TYPE_NAMES[def.type]}): paid ${parts.join(', ')}`);
     } else if (kind === ActionKind.Tube) {
       const free = before.players[actor]!.freeTubes > 0;
-      say(round, actor, `placed a ${TUBE_NAMES[actionSlot(action)]!.toLowerCase()} (${free ? 'free' : `${config.tubeCost} coins`})`);
+      say(round, actor, `placed a tube: ${TUBE_NAMES[actionSlot(action)]!.toLowerCase()} (${free ? 'free' : `${config.tubeCost} coins`})`);
     }
 
     if (kind === ActionKind.Buy || kind === ActionKind.Tube) {

@@ -1,2 +1,526 @@
+/** The station board: look at any station, and place what is held on your own. */
+import './board.css';
+import { actionKind, actionOrientation, actionSlot, actionX, actionY } from '../../engine/actions.ts';
+import { TUBES } from '../../engine/pieces.ts';
+import { ActionKind, type Action, type Shape } from '../../engine/types.ts';
+import { canonical, layout, originOf, oriented, type Layout, type Oriented, type Placed } from '../core/geometry.ts';
+import { escapeHtml, SEAT_COLOURS, TUBE_NAMES, TYPE_COLOURS, TYPE_NAMES } from '../core/text.ts';
+import type { Held, Snapshot } from '../core/types.ts';
 import type { Mount } from '../core/ui.ts';
-export const mountBoard: Mount = (el) => { el.textContent = 'board'; return () => {}; };
+import { pieceDetails, previewText } from './details.ts';
+import { CELL, cellsSvg, hatchSvg, pieceSvg, placedCells, thumbnail } from './draw.ts';
+import { analyse, cellKey, moduleOf, type Station } from './model.ts';
+
+interface Spot {
+  readonly action: Action;
+  readonly x: number;
+  readonly y: number;
+}
+
+/** What is held, worked out against the station shown. */
+interface Holding {
+  readonly held: Held;
+  readonly shape: Shape;
+  readonly name: string;
+  readonly look: Oriented;
+  readonly orientation: number;
+  /** Legal spots by canonical orientation; empty unless placing is possible. */
+  readonly spots: ReadonlyMap<number, readonly Spot[]>;
+}
+
+const MAX_SCALE = 1.8;
+const MIN_SCALE = 0.2;
+const MARGIN = 2; // cells around the station when fitting
+
+const KEY_HTML = `
+  <div><i class="swatch met"></i> hatches connected</div>
+  <div><i class="swatch open"></i> open hatch</div>
+  <div><i class="swatch dead"></i> faces an exhaust: can never connect</div>
+  <div><i class="swatch blocked"></i> ✕ blocked hatch: −1 point</div>
+  <div><i class="swatch exhaust"></i> exhaust: stays empty for good</div>
+  <div><i class="swatch airtight"></i> ✔ airtight room</div>
+  <div><i class="swatch spot"></i> where the held piece fits</div>
+  <div>Room: name, type · printed points, icons: +points for each other ${TYPE_NAMES.map((n, t) => `<b class="chip-html" style="background:${TYPE_COLOURS[t]}">${n[0]}</b> ${n}`).join(' ')} that is linked (hatches, also via tubes and hub) or touching (L / T on narrow rooms).</div>
+  <div class="dim">Wheel or pinch: zoom. Drag: pan. Holding a piece: R or right click rotates, F flips, Esc puts it down.</div>`;
+
+export const mountBoard: Mount = (el, ui) => {
+  el.innerHTML = `
+    <div class="board">
+      <div class="board-bar"></div>
+      <div class="board-view">
+        <svg>
+          <defs><pattern id="board-hatching" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="8" stroke="#9fb0c8" stroke-width="2"/></pattern></defs>
+          <g class="world"><g class="spots"></g><g class="pieces"></g><g class="ghost"></g></g>
+        </svg>
+        <div class="board-info" hidden></div>
+        <div class="board-key" hidden>${KEY_HTML}</div>
+      </div>
+      <div class="board-strip"></div>
+    </div>`;
+  const $ = <T extends Element = HTMLElement>(q: string) => el.querySelector<T & Element>(q)!;
+  const root = $('.board');
+  const bar = $('.board-bar');
+  const viewBox = $('.board-view');
+  const svg = $<SVGSVGElement>('svg');
+  const world = $<SVGGElement>('.world');
+  const spotsLayer = $<SVGGElement>('.spots');
+  const piecesLayer = $<SVGGElement>('.pieces');
+  const ghostLayer = $<SVGGElement>('.ghost');
+  const info = $('.board-info');
+  const keyPanel = $('.board-key');
+  const strip = $('.board-strip');
+
+  let snap: Snapshot;
+  let seat = 0;
+  let station: Layout;
+  let analysis: Station;
+  let holding: Holding | null = null;
+  let placing = false;
+
+  const camera = { scale: 1, x: 0, y: 0 };
+  let auto = true;
+  /** Where the held piece was last pointed at, in cells. */
+  let pointer: readonly [number, number] | null = null;
+  let spot: Spot | null = null;
+  /** Where the ghost is drawn, legal or not. */
+  let ghost: Placed | null = null;
+  let hovered = -1;
+
+  // ---- camera ----
+
+  const applyCamera = () => world.setAttribute('transform', `translate(${camera.x} ${camera.y}) scale(${camera.scale})`);
+
+  function fit(): void {
+    const { width, height } = svg.getBoundingClientRect();
+    if (!width || !height) return;
+    // Room around the station, widened so that every spot the held piece could go, however turned, is in sight.
+    let left = station.minX - MARGIN, top = station.minY - MARGIN;
+    let right = station.maxX + 1 + MARGIN, bottom = station.maxY + 1 + MARGIN;
+    for (const [o, spots] of holding?.spots ?? []) {
+      const look = oriented(holding!.shape, o);
+      for (const s of spots) {
+        left = Math.min(left, s.x - 0.5);
+        top = Math.min(top, s.y - 0.5);
+        right = Math.max(right, s.x + look.width + 0.5);
+        bottom = Math.max(bottom, s.y + look.height + 0.5);
+      }
+    }
+    camera.scale = Math.min(MAX_SCALE, width / ((right - left) * CELL), height / ((bottom - top) * CELL));
+    camera.x = width / 2 - ((left + right) / 2) * CELL * camera.scale;
+    camera.y = height / 2 - ((top + bottom) / 2) * CELL * camera.scale;
+    applyCamera();
+  }
+
+  /** Zooms keeping the screen point (sx, sy), relative to the svg, where it is. */
+  function zoom(factor: number, sx: number, sy: number): void {
+    const scale = Math.min(MAX_SCALE * 1.5, Math.max(MIN_SCALE, camera.scale * factor));
+    camera.x = sx - ((sx - camera.x) * scale) / camera.scale;
+    camera.y = sy - ((sy - camera.y) * scale) / camera.scale;
+    camera.scale = scale;
+    auto = false;
+    applyCamera();
+  }
+
+  const local = (e: { clientX: number; clientY: number }): [number, number] => {
+    const box = svg.getBoundingClientRect();
+    return [e.clientX - box.left, e.clientY - box.top];
+  };
+  const toCells = ([sx, sy]: [number, number]): [number, number] =>
+    [(sx - camera.x) / camera.scale / CELL, (sy - camera.y) / camera.scale / CELL];
+
+  // ---- state ----
+
+  function holdingNow(): Holding | null {
+    const { held, orientation } = ui.selection.get();
+    if (!held) return null;
+    let shape: Shape, name: string;
+    if (held.kind === 'module') {
+      const item = snap.view.shelf[held.slot];
+      if (!item) return null;
+      const def = snap.config.modules[item.module]!;
+      [shape, name] = [def, def.name];
+    } else {
+      [shape, name] = [TUBES[held.shape]!, TUBE_NAMES[held.shape]!];
+    }
+    const spots = new Map<number, Spot[]>();
+    if (placing) {
+      const kind = held.kind === 'module' ? ActionKind.Buy : ActionKind.Tube;
+      const slot = held.kind === 'module' ? held.slot : held.shape;
+      for (const action of snap.legal) {
+        if (actionKind(action) !== kind || actionSlot(action) !== slot) continue;
+        const o = actionOrientation(action);
+        const [x, y] = originOf(station, oriented(shape, o), actionX(action), actionY(action));
+        if (!spots.has(o)) spots.set(o, []);
+        spots.get(o)!.push({ action, x, y });
+      }
+    }
+    return { held, shape, name, look: oriented(shape, orientation), orientation: canonical(shape, orientation), spots };
+  }
+
+  const mean = (look: Oriented): [number, number] => [
+    look.cells.reduce((a, c) => a + c[0] + 0.5, 0) / look.cells.length,
+    look.cells.reduce((a, c) => a + c[1] + 0.5, 0) / look.cells.length,
+  ];
+
+  const ghostPiece = (h: Holding, x: number, y: number): Placed => {
+    const kind = h.held.kind;
+    const def = h.held.kind === 'module' ? snap.view.shelf[h.held.slot]!.module : h.held.shape;
+    return { piece: { kind, def, orientation: h.orientation, x: 0, y: 0, airtight: false }, x, y, look: h.look };
+  };
+
+  /** Moves the ghost to suit the pointer: the legal spot under or nearest it, or the pointer itself if this turn of it fits nowhere. */
+  function aim(): void {
+    spot = null;
+    ghost = null;
+    if (!holding || !placing || !pointer) return;
+    const [mx, my] = mean(holding.look);
+    const [px, py] = pointer;
+    let best = Infinity;
+    // A spot under the pointer beats any other; among equals, the one whose middle is nearest.
+    for (const s of holding.spots.get(holding.orientation) ?? []) {
+      const gap = Math.min(...holding.look.cells.map(([x, y]) =>
+        Math.hypot(Math.max(0, Math.abs(px - s.x - x - 0.5) - 0.5), Math.max(0, Math.abs(py - s.y - y - 0.5) - 0.5))));
+      const d = gap * 1000 + Math.hypot(s.x + mx - px, s.y + my - py);
+      if (d < best) [best, spot] = [d, s];
+    }
+    ghost = spot ? ghostPiece(holding, spot.x, spot.y) : ghostPiece(holding, Math.round(px - mx), Math.round(py - my));
+  }
+
+  const onGhost = ([px, py]: readonly [number, number]) =>
+    !!ghost && placedCells(ghost).some(([x, y]) => Math.floor(px) === x && Math.floor(py) === y);
+
+  function place(): void {
+    if (!spot || !placing) return;
+    const { action } = spot;
+    pointer = null;
+    ui.selection.set({ held: null, orientation: 0 });
+    ui.game.act(action);
+  }
+
+  function turnTo(orientation: number): void {
+    ui.selection.set({ orientation });
+  }
+
+  // ---- drawing ----
+
+  function drawGhost(): void {
+    if (!holding || !ghost) {
+      ghostLayer.innerHTML = '';
+    } else {
+      const pieces = [...station.pieces, ghost];
+      // With an illegal ghost there is nothing sensible to say about hatches.
+      const after = spot ? analyse(pieces) : null;
+      const def = moduleOf(ghost, snap.config.modules);
+      const hatches = after?.hatches[station.pieces.length]
+        ?? ghost.look.hatches.map(([x, y, side]) => ({ x: ghost!.x + x, y: ghost!.y + y, side, state: 'open' as const }));
+      let html = `<g class="${spot ? 'fits' : 'misfit'}">${pieceSvg(ghost, { def, hatches })}${cellsSvg(ghost.look.exhaust.map(([x, y]) => [ghost!.x + x, ghost!.y + y]), 'exhaust')}</g>`;
+      // Hatches of the station that this would block.
+      after?.hatches.slice(0, -1).forEach((list, i) => {
+        list.forEach((h, k) => {
+          if (h.state === 'blocked' && analysis.hatches[i]![k]!.state !== 'blocked') html += hatchSvg(h);
+        });
+      });
+      ghostLayer.innerHTML = html;
+    }
+    drawStrip();
+  }
+
+  function drawStation(): void {
+    const { modules } = snap.config;
+    const tomatoes = snap.tomatoes[seat] ?? [];
+    let html = cellsSvg(analysis.exhaust.values(), 'exhaust');
+    html += station.pieces.map((p, i) => pieceSvg(p, {
+      def: moduleOf(p, modules), hatches: analysis.hatches[i]!, tomatoes: tomatoes[i] ?? 0, airtight: p.piece.airtight,
+    })).join('');
+    piecesLayer.innerHTML = html;
+    root.style.setProperty('--seat', SEAT_COLOURS[seat]!);
+
+    const cells = new Map<string, [number, number]>();
+    if (holding) {
+      for (const s of holding.spots.get(holding.orientation) ?? []) {
+        for (const [x, y] of holding.look.cells) cells.set(cellKey(s.x + x, s.y + y), [s.x + x, s.y + y]);
+      }
+    }
+    spotsLayer.innerHTML = cellsSvg(cells.values(), 'spot');
+  }
+
+  function drawBar(): void {
+    const tabs = snap.setup.seats.map((s, i) => `
+      <button data-seat="${i}" class="tab${i === seat ? ' shown' : ''}" title="Show this station">
+        <i style="background:${SEAT_COLOURS[i]}"></i>${escapeHtml(s.name)}${i === snap.actor ? ' <small>▶ playing</small>' : ''}
+      </button>`).join('');
+    const away = snap.actor >= 0 && seat !== snap.actor;
+    bar.innerHTML = `${tabs}
+      ${away ? '<button data-do="home" class="primary">Back to active</button>' : ''}
+      <span class="spacer"></span>
+      <button data-do="key" aria-pressed="${!keyPanel.hidden}">Key</button>
+      <button data-do="fit" title="Fit the station to the window">Fit</button>`;
+  }
+
+  /** Why the held piece has no legal spot in any orientation. */
+  function why(h: Holding): string {
+    const name = (i: number) => escapeHtml(snap.setup.seats[i]!.name);
+    if (snap.waiting === 'over') return 'The game is over.';
+    if (snap.waiting !== 'turn') return snap.waiting === 'bot' ? `Wait: ${name(snap.actor)} is playing.` : 'Pieces are placed during a turn.';
+    if (seat !== snap.actor) {
+      return `You are looking at ${name(seat)}'s station. <button data-do="home" class="primary">Back to ${name(snap.actor)}'s to place</button>`;
+    }
+    const me = snap.view.players[seat]!;
+    if (h.held.kind === 'module') {
+      if (snap.view.actionsLeft === 0) return 'You have used your action this turn, so you cannot buy now.';
+      const price = ui.game.price(h.held.slot, seat);
+      if (price && !price.affordable) return `You cannot afford it: it costs ${price.net}, you have ${me.coins}.`;
+    } else if (me.freeTubes === 0) {
+      if (snap.view.tubeBought) return 'Only one tube can be bought per turn, and you have no free tube.';
+      if (me.coins < snap.config.tubeCost) return `A tube costs ${snap.config.tubeCost} coins; you have ${me.coins}.`;
+    }
+    return 'It fits nowhere in your station, however you turn it: no hatch can meet one without overlapping or breaking the exhaust rule.';
+  }
+
+  function priceText(h: Holding): string {
+    const who = seat === snap.actor ? seat : snap.actor;
+    if (who < 0) return '';
+    if (h.held.kind === 'tube') {
+      return (snap.view.players[who]!.freeTubes > 0 ? 'Uses a free tube.' : `Costs ${snap.config.tubeCost} coins.`);
+    }
+    const p = ui.game.price(h.held.slot, who);
+    if (!p) return '';
+    return `Price <b>${p.net}</b>: ${p.rival} to ${escapeHtml(snap.setup.seats[p.owner]!.name)} + ${p.own} to the bank${p.bounty ? ` − ${p.bounty} bounty` : ''}`;
+  }
+
+  function drawStrip(): void {
+    const h = holding;
+    if (!h) {
+      strip.innerHTML = `<div class="dim">${snap.waiting === 'turn' && seat === snap.actor
+        ? 'Pick a room or a tube on the left to place it. Point at a room to see its details.'
+        : 'Point at (or tap) a room to see its details.'}</div>`;
+      return;
+    }
+    const total = [...h.spots.values()].reduce((a, s) => a + s.length, 0);
+    const here = h.spots.get(h.orientation)?.length ?? 0;
+
+    const colour = h.held.kind === 'module' ? TYPE_COLOURS[snap.config.modules[snap.view.shelf[h.held.slot]!.module]!.type]! : '#8894a8';
+    const turns: string[] = [];
+    for (let o = 0; o < 8; o++) {
+      if (canonical(h.shape, o) !== o) continue;
+      const n = h.spots.get(o)?.length ?? 0;
+      turns.push(`<button data-turn="${o}" class="turn${o === h.orientation ? ' shown' : ''}${total && !n ? ' none' : ''}"
+        title="${total ? `${n} legal spot${n === 1 ? '' : 's'} this way` : 'Orientation'}">${thumbnail(oriented(h.shape, o), colour)}${total ? `<small>${n}</small>` : ''}</button>`);
+    }
+
+    let message: string;
+    if (!total) {
+      message = `<div class="warn">${why(h)}</div>`;
+    } else if (!here) {
+      message = '<div class="warn">No legal spot this way round. <button data-do="jump" class="primary">Turn it so it fits</button></div>';
+    } else if (spot && ghost) {
+      const after = analyse([...station.pieces, ghost]);
+      const blocked = (s: Station) => s.hatches.flat().filter((x) => x.state === 'blocked').length;
+      const free = h.held.kind === 'tube' && snap.view.players[seat]!.freeTubes > 0;
+      message = previewText(ui.game.preview(spot.action), snap, station.pieces, ghost, blocked(after) - blocked(analysis), free);
+    } else {
+      message = `<div>${here} legal spot${here === 1 ? '' : 's'} this way round (shaded). Point at the board; click to place.</div>`;
+    }
+
+    strip.innerHTML = `
+      <div class="held-row">
+        <b>${escapeHtml(h.name)}</b>
+        <button data-do="rotate" title="R or right click">⟳ Rotate (R)</button>
+        <button data-do="flip" title="F">⇋ Flip (F)</button>
+        <button data-do="drop" title="Esc">✕ Put down (Esc)</button>
+        <button data-do="place" class="primary" ${spot ? '' : 'disabled'}>Place here</button>
+        <span class="turns">${turns.join('')}</span>
+      </div>
+      <div class="dim">${priceText(h)}</div>
+      ${message}`;
+  }
+
+  function drawInfo(): void {
+    info.hidden = hovered < 0 || hovered >= station.pieces.length;
+    if (info.hidden) return;
+    info.innerHTML = pieceDetails(hovered, station.pieces, analysis, snap, seat);
+    // On the other side from the room, so as not to cover it.
+    const p = station.pieces[hovered]!;
+    const middle = camera.x + (p.x + p.look.width / 2) * CELL * camera.scale;
+    info.classList.toggle('left', middle > svg.getBoundingClientRect().width / 2);
+  }
+
+  function render(): void {
+    const next = ui.game.snapshot();
+    const selected = ui.selection.get();
+    const nextSeat = selected.station ?? (next.actor >= 0 ? next.actor : next.viewer);
+    const moved = nextSeat !== seat || !station;
+    const changed = next !== snap;
+    snap = next;
+    seat = nextSeat;
+    station = layout(snap.view.players[seat]!.pieces, snap.config.modules);
+    analysis = analyse(station.pieces);
+    placing = snap.waiting === 'turn' && seat === snap.actor;
+    if (moved) {
+      auto = true;
+      pointer = null;
+    }
+    if (moved || changed) hovered = -1;
+    holding = holdingNow();
+    if (!holding) pointer = null;
+    aim();
+    drawBar();
+    drawStation();
+    drawGhost();
+    drawInfo();
+    if (auto) fit();
+  }
+
+  // ---- input ----
+
+  const pointers = new Map<number, [number, number]>();
+  let downAt: [number, number] = [0, 0];
+  let dragged = false;
+
+  const pieceAt = ([x, y]: [number, number]) => analysis.occupied.get(cellKey(Math.floor(x), Math.floor(y))) ?? -1;
+
+  function hover(at: [number, number]): void {
+    const over = pieceAt(at);
+    if (over !== hovered) {
+      hovered = over;
+      drawInfo();
+    }
+  }
+
+  function point(at: [number, number]): void {
+    pointer = at;
+    const before = ghost;
+    const was = spot;
+    aim();
+    if (was !== spot || before?.x !== ghost?.x || before?.y !== ghost?.y) drawGhost();
+  }
+
+  svg.addEventListener('pointerdown', (e) => {
+    if (e.button === 2) return;
+    svg.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, local(e));
+    if (pointers.size === 1) {
+      downAt = local(e);
+      dragged = false;
+    } else dragged = true;
+  });
+
+  svg.addEventListener('pointermove', (e) => {
+    const now = local(e);
+    const last = pointers.get(e.pointerId);
+    if (!last) {
+      if (e.pointerType === 'touch') return;
+      const at = toCells(now);
+      hover(at);
+      if (holding) point(at);
+      return;
+    }
+    if (!dragged && Math.hypot(now[0] - downAt[0], now[1] - downAt[1]) < (e.pointerType === 'touch' ? 10 : 5)) return;
+    dragged = true;
+    auto = false;
+    if (pointers.size === 2) {
+      const other = [...pointers].find(([id]) => id !== e.pointerId)![1];
+      const span = (a: [number, number]) => Math.hypot(a[0] - other[0], a[1] - other[1]) || 1;
+      zoom(span(now) / span(last), (now[0] + other[0]) / 2, (now[1] + other[1]) / 2);
+      camera.x += (now[0] - last[0]) / 2;
+      camera.y += (now[1] - last[1]) / 2;
+    } else {
+      camera.x += now[0] - last[0];
+      camera.y += now[1] - last[1];
+    }
+    pointers.set(e.pointerId, now);
+    applyCamera();
+  });
+
+  svg.addEventListener('pointerup', (e) => {
+    if (!pointers.delete(e.pointerId) || pointers.size || dragged || e.button !== 0) return;
+    const at = toCells(local(e));
+    if (e.pointerType === 'mouse') {
+      hover(at);
+      if (!holding) return;
+      point(at);
+      place(); // wherever the click was: the ghost shows what it does, and Undo takes it back
+    } else if (holding && placing && onGhost(at) && spot) {
+      place(); // the second tap
+    } else {
+      hover(at);
+      if (holding) point(at);
+    }
+  });
+  svg.addEventListener('pointercancel', (e) => pointers.delete(e.pointerId));
+  svg.addEventListener('pointerleave', () => {
+    // The ghost stays, so that its preview can still be read and "Place here" used.
+    if (hovered >= 0 && !pointers.size) {
+      hovered = -1;
+      drawInfo();
+    }
+  });
+
+  svg.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const lines = e.deltaMode === 1 ? 20 : 1;
+    zoom(Math.exp(-e.deltaY * lines * 0.0015), ...local(e));
+  }, { passive: false });
+
+  viewBox.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    // A long press also raises this; only a mouse should rotate.
+    if (holding && (e as PointerEvent).pointerType !== 'touch') ui.selection.rotate();
+  });
+
+  el.addEventListener('click', onClick);
+  function onClick(e: Event): void {
+    const button = (e.target as Element).closest<HTMLButtonElement>('button');
+    if (!button || !el.contains(button)) return;
+    const { seat: tab, turn, do: what } = button.dataset;
+    if (tab !== undefined) ui.selection.set({ station: Number(tab) === snap.actor ? null : Number(tab) });
+    else if (turn !== undefined) turnTo(Number(turn));
+    else if (what === 'home') ui.selection.set({ station: null });
+    else if (what === 'fit') {
+      auto = true;
+      fit();
+    } else if (what === 'key') {
+      keyPanel.hidden = !keyPanel.hidden;
+      drawBar();
+    } else if (what === 'rotate') ui.selection.rotate();
+    else if (what === 'flip') ui.selection.flip();
+    else if (what === 'drop') ui.selection.set({ held: null });
+    else if (what === 'place') place();
+    else if (what === 'jump' && holding) {
+      // The next one with a spot, turning clockwise first.
+      const { orientation } = ui.selection.get();
+      const order = [1, 2, 3, 0, 1, 2, 3].map((turns, i) =>
+        ((orientation & 4) ^ (i >= 3 ? 4 : 0)) | ((orientation + turns) & 3));
+      const found = order.find((o) => holding!.spots.has(canonical(holding!.shape, o)));
+      if (found !== undefined) turnTo(found);
+    }
+  }
+
+  function onKey(e: KeyboardEvent): void {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !ui.selection.get().held) return;
+    if ((e.target as Element | null)?.closest?.('input, textarea, select, [contenteditable]')) return;
+    const key = e.key.toLowerCase();
+    if (key === 'r') ui.selection.rotate();
+    else if (key === 'f') ui.selection.flip();
+    else if (key === 'escape') ui.selection.set({ held: null });
+    else return;
+    e.preventDefault();
+  }
+  window.addEventListener('keydown', onKey);
+
+  const resize = new ResizeObserver(() => {
+    if (auto) fit();
+  });
+  resize.observe(viewBox);
+
+  const offs = [ui.game.subscribe(render), ui.selection.subscribe(render)];
+  render();
+
+  return () => {
+    for (const off of offs) off();
+    resize.disconnect();
+    window.removeEventListener('keydown', onKey);
+    el.removeEventListener('click', onClick);
+  };
+};
