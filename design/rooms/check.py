@@ -28,6 +28,8 @@ for room in json.load(open(f'{here}/rooms.json')) + json.load(open(f'{here}/hull
                 dx, dy = S.DIRS[h[2]]
                 sill = LineString([(x - dy * .33, y - dx * .33), (x + dy * .33, y + dx * .33)])
                 assert sill.difference(poly.exterior.buffer(.013)).length < 1e-3, (who, h, 'door not flush with the wall')
+                edge = LineString([(x - dy * .5, y - dx * .5), (x + dy * .5, y + dx * .5)])
+                assert edge.difference(poly.exterior.buffer(.013)).length < .02, (who, h, 'the wall leaves the cell edge beside a door')
                 way = LineString([(x - dx * .01, y - dy * .01), (x - dx * .5, y - dy * .5)]).buffer(.27, cap_style=2)
                 assert way.difference(poly).area < .005, (who, h, 'passage blocked', way.difference(poly).area)
                 hatches += 1

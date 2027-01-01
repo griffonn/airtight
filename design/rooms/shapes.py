@@ -41,6 +41,11 @@ def relaxed(o, room_id):
     if f == 'circle':
         r = 1.35
         s = box(r, r, w - r, h - r).buffer(r, quad_segs=20)
+        # Straight along the whole cell edge at a door, else a slit opens beside the neighbour.
+        mids = [(hatch_mid(d), DIRS[d[2]]) for d in o['hatches']]
+        sills = [LineString([(x - dy * .5, y - dx * .5), (x + dy * .5, y + dx * .5)]) for (x, y), (dx, dy) in mids
+                 if x in (0, w) or y in (0, h)]
+        s = unary_union([s] + sills).convex_hull
     elif f == 'octagon':
         s = cells.convex_hull
     elif f == 'triangle':
