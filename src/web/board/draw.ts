@@ -157,6 +157,17 @@ export function pieceSvg(p: Placed, { def, hatches, tomatoes = 0, airtight = fal
   return `<g>${svg}</g>`;
 }
 
+/** Marks a room as the latest one its owner built. Drawn over the whole station, so that no neighbour covers it. */
+export function latestSvg(p: Placed): string {
+  const cells = placedCells(p);
+  const d = outline(cells);
+  const x = (p.x + p.look.width / 2) * CELL;
+  // The badge sits on the room's top edge, clear of its label.
+  const y = p.y * CELL;
+  return `<g class="latest"><path class="latest-under" d="${d}"/><path class="latest-line" d="${d}"/>`
+    + `<rect x="${x - 24}" y="${y - 7}" width="48" height="14" rx="7"/>${text(x, y + 3.5, 'latest-name', 'LATEST')}</g>`;
+}
+
 /** A small picture of a shape in one orientation, for the orientation buttons. */
 export function thumbnail(look: Oriented, colour: string): string {
   const s = 7;

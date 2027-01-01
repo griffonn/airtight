@@ -9,7 +9,7 @@ import { escapeHtml, SEAT_COLOURS, TUBE_NAMES, TYPE_COLOURS, TYPE_NAMES } from '
 import type { Held, Snapshot } from '../core/types.ts';
 import type { Mount } from '../core/ui.ts';
 import { pieceDetails, previewText } from './details.ts';
-import { CELL, cellsSvg, hatchSvg, pieceSvg, placedCells, thumbnail } from './draw.ts';
+import { CELL, cellsSvg, hatchSvg, latestSvg, pieceSvg, placedCells, thumbnail } from './draw.ts';
 import { analyse, cellKey, moduleOf, type Station } from './model.ts';
 
 interface Spot {
@@ -29,8 +29,11 @@ interface Holding {
   readonly spots: ReadonlyMap<number, readonly Spot[]>;
 }
 
+/** As far as fitting goes; by hand one can go much closer, to read a large station. */
 const MAX_SCALE = 1.8;
+const MAX_ZOOM = 5;
 const MIN_SCALE = 0.2;
+const ZOOM_STEP = 1.4;
 const MARGIN = 2; // cells around the station when fitting
 
 const KEY_HTML = `
@@ -41,8 +44,9 @@ const KEY_HTML = `
   <div><i class="swatch exhaust"></i> exhaust: stays empty for good</div>
   <div><i class="swatch airtight"></i> ✔ airtight room</div>
   <div><i class="swatch spot"></i> where the held piece fits</div>
+  <div><i class="swatch latest"></i> LATEST: the room a rival built last</div>
   <div>Room: name, type · printed points, icons: +points for each other ${TYPE_NAMES.map((n, t) => `<b class="chip-html" style="background:${TYPE_COLOURS[t]}">${n[0]}</b> ${n}`).join(' ')} that is linked (hatches, also via tubes and hub) or touching (L / T on narrow rooms).</div>
-  <div class="dim">Wheel or pinch: zoom. Drag: pan. Holding a piece: R or right click rotates, F flips, Esc puts it down.</div>`;
+  <div class="dim">+ and − buttons, wheel or pinch: zoom. Drag: pan. Holding a piece: R or right click rotates, F flips, Esc puts it down.</div>`;
 
 export const mountBoard: Mount = (el, ui) => {
   el.innerHTML = `
@@ -81,6 +85,8 @@ export const mountBoard: Mount = (el, ui) => {
 
   const camera = { scale: 1, x: 0, y: 0 };
   let auto = true;
+  /** The views set by hand, by seat; a station without one is fitted to the window. */
+  const cameras = new Map<number, typeof camera>();
   /** Where the held piece was last pointed at, in cells. */
   let pointer: readonly [number, number] | null = null;
   let spot: Spot | null = null;
@@ -115,7 +121,7 @@ export const mountBoard: Mount = (el, ui) => {
 
   /** Zooms keeping the screen point (sx, sy), relative to the svg, where it is. */
   function zoom(factor: number, sx: number, sy: number): void {
-    const scale = Math.min(MAX_SCALE * 1.5, Math.max(MIN_SCALE, camera.scale * factor));
+    const scale = Math.min(MAX_ZOOM, Math.max(MIN_SCALE, camera.scale * factor));
     camera.x = sx - ((sx - camera.x) * scale) / camera.scale;
     camera.y = sy - ((sy - camera.y) * scale) / camera.scale;
     camera.scale = scale;
@@ -244,6 +250,10 @@ export const mountBoard: Mount = (el, ui) => {
       }
     }
     spotsLayer.innerHTML = cellsSvg(cells.values(), 'spot');
+
+    // Pieces are in placement order, so a rival's last room is the latest they built.
+    const latest = seat === snap.viewer ? undefined : station.pieces.findLast((p) => p.piece.kind === 'module');
+    if (latest) piecesLayer.insertAdjacentHTML('beforeend', latestSvg(latest));
   }
 
   function drawBar(): void {
@@ -256,6 +266,8 @@ export const mountBoard: Mount = (el, ui) => {
       ${away ? '<button data-do="home" class="primary">Back to active</button>' : ''}
       <span class="spacer"></span>
       <button data-do="key" aria-pressed="${!keyPanel.hidden}">Key</button>
+      <button data-do="out" title="Zoom out" aria-label="Zoom out">−</button>
+      <button data-do="in" title="Zoom in" aria-label="Zoom in">+</button>
       <button data-do="fit" title="Fit the station to the window">Fit</button>`;
   }
 
@@ -372,12 +384,18 @@ export const mountBoard: Mount = (el, ui) => {
     const moved = nextSeat !== seat || !station;
     const changed = next !== snap;
     snap = next;
+    if (moved && station && !auto) cameras.set(seat, { ...camera });
     seat = nextSeat;
     station = layout(snap.view.players[seat]!.pieces, snap.config.modules);
     analysis = analyse(station.pieces);
     placing = snap.waiting === 'turn' && seat === snap.actor;
     if (moved) {
-      auto = true;
+      const kept = cameras.get(seat);
+      auto = !kept;
+      if (kept) {
+        Object.assign(camera, kept);
+        applyCamera();
+      }
       pointer = null;
     }
     if (moved || changed) hovered = -1;
@@ -499,8 +517,12 @@ export const mountBoard: Mount = (el, ui) => {
     else if (turn !== undefined) turnTo(Number(turn));
     else if (what === 'home') ui.selection.set({ station: null });
     else if (what === 'fit') {
+      cameras.delete(seat);
       auto = true;
       fit();
+    } else if (what === 'in' || what === 'out') {
+      const { width, height } = svg.getBoundingClientRect();
+      zoom(what === 'in' ? ZOOM_STEP : 1 / ZOOM_STEP, width / 2, height / 2);
     } else if (what === 'key') {
       keyPanel.hidden = !keyPanel.hidden;
       drawBar();
