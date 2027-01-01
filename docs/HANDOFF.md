@@ -1,7 +1,8 @@
 # Handoff: where the game stands (2027-01-01)
 
 Airtight is a digital-only board game for 2 to 4 players: build a space station out of rooms. **The rules and the engine
-are well advanced. A first playable browser UI exists** (2027-01-01), with plain visuals. No person has played it yet.
+are well advanced. A first playable browser UI exists** (2027-01-01), with plain visuals.
+2D art marks are designed and chosen, but not yet in the UI. No person has played it yet.
 
 ## Readiness
 
@@ -13,7 +14,7 @@ are well advanced. A first playable browser UI exists** (2027-01-01), with plain
 | Computer players | Greedy and search (MCTS) bots, built for balance testing |
 | Balance | Measured by bots only; measured under the new turn order (`fairness/turn-order.md`) |
 | Playable app | First version in `src/web/`: no server, everything runs in the browser. See below |
-| Art, 3D, animation, sound | 2D marks (type colours, icons, textures, bonus and penalty marks) in `design/marks/` (chosen set: `final/`; textures not chosen yet), not yet in the UI. The rest **not started** |
+| Art, 3D, animation, sound | 2D marks (type colours, icons, textures, bonus and penalty marks) in `design/marks/` (see its README), not yet in the UI. The rest **not started** |
 | Multiplayer | Pass one device around, and bots (easy, normal, hard). Online: **not started** |
 
 ## The game in brief
@@ -42,6 +43,25 @@ saved game is in `localStorage`. `pnpm dev` runs it; `pnpm build` writes static 
 The controller is covered by `test/web/`. The screens were checked only by scripted play and screenshots.
 
 Working order from the owner: a playable interface with good UX first; **visuals later**.
+
+## Marks (art): designed and chosen, not yet in the UI
+
+In `design/marks/` (`README.md` there lists the files and colours; `sheet.png` shows them all): a colour, icon and
+texture per room type, and icons for the sealing bonuses, neighbour points, blocked hatch, bounty, demand and contracts.
+
+What the owner decided:
+- In the story a tube is a **corridor or passage**, not a pipe. Rules, code and UI texts still say "tube".
+- Type icons are flat solid SVG silhouettes; new icons must match that weight (no thin line drawings).
+- A hatch link is two rooms joined through an opening (not a chain); a shared wall is two separate rectangles.
+- Neighbour marks show their actual points (+2, −1), not a bare plus or minus. Other marks have no text.
+- Textures must look like a space station (no soil or outdoor foliage).
+
+How they were made: type icons are hand-written SVG; textures and most other icons come from Nano Banana 3
+(`gemini-nano-banana-3`, key in `GAI_API_KEY`, paid per image; the owner set a 5 NIS budget for this round, of which
+about $0.92 was used). A Blender set and other attempts were dropped; they are in the branch history of the art pull
+request.
+
+Readability was judged from renders and by model reviewers only.
 
 ## Turn order: built and measured
 
@@ -86,6 +106,10 @@ with the search bot, 2-player rounds without a purchase rose from 0.03 to 0.34 p
 - Play with people: fun, clarity, game length, stalling, whether secret tagging every round drags.
 
 **Make it a game** (order is a suggestion)
+- Put the marks into the browser UI: colours (`TYPE_COLOURS` in `src/web/core/text.ts`), textures and type icons on
+  rooms, marks on rooms and cards in place of the letters, words and emoji. Say "shares a wall" and what each mark means
+  in tooltips or a legend. Neighbour marks need 20 px or more. Check the garden green against the met-hatch green.
+- Call tubes corridors in the UI and rules texts (ask the owner first: only the story is decided).
 - Play the browser version and fix what feels wrong. Run it with `pnpm dev`; `pnpm build` writes static files to `dist/`.
 - Known gaps: labels are tiny on large fitted stations (zoom in to read them); the phone layout is
   one long page; every turn needs End turn (kept so that Undo works).

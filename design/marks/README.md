@@ -1,24 +1,27 @@
-# Marks: type colours, icons, textures, bonus and penalty marks
+# Marks: type colours, type icons, textures, bonus and penalty icons
 
-Flat SVG, no text. Not yet used by the browser UI (`src/web/` still has its placeholder colours). Overview: `sheet.png`.
+Chosen by the owner on 2027-01-01, one design per item. Overview: `sheet.png`. **Not yet used by the browser UI**, which
+still has its placeholder colours.
 
 | Type | Fill | Ink | Icon | Texture |
 |---|---|---|---|---|
-| Quarters | `#738ce8` | `#111a45` | bed | patched quilt |
-| Garden | `#43bd78` | `#06311b` | sprout in a tray | leaves over feed hoses |
-| Tank | `#b0f0e2` | `#0c4844` | drop | sloshing waves, riveted strap |
-| Engine | `#e4622c` | `#2e0d02` | rocket | flaking hazard paint, bolted plates |
-| Reactor | `#dcc0f6` | `#3a1a63` | trefoil | containment cells |
+| Quarters | `#738ce8` | `#111a45` | bed | patched bunk quilt |
+| Garden | `#43bd78` | `#06311b` | sprout in a tray | hydroponics deck with net pots |
+| Tank | `#b0f0e2` | `#0c4844` | drop | sloshing water |
+| Engine | `#e4622c` | `#2e0d02` | rocket | battered plates, vent, hazard paint |
+| Reactor | `#dcc0f6` | `#3a1a63` | trefoil | hexagonal containment cells |
 
-- `palette.json`: the colours. Label text `#0a0f1a` has at least 4.5:1 contrast on every fill.
-- `types/`: one icon per type, 24×24, in the ink colour.
-- `textures/`: one seamless 96×96 tile per type (2×2 board cells). Scale evenly.
-- `bonus/`: 12 marks; what each means is in `bonus/meanings.json`. Numbers and type icons go beside them.
+- `palette.json`: the colours. `types/`: one SVG icon per type.
+- `textures/`: one 512×512 PNG tile per type, made with Nano Banana 3, then shifted to the palette colour. Shown as 2×2
+  board cells (96 px); scale evenly.
+- `icons/`: bonus and penalty marks; meanings in `icons/meanings.json`.
+  - The PNGs (256×256) were drawn with Nano Banana 3; `seal-corridor` is the corridor the story has where the rules say
+    "tube".
+  - `link-*` (joined by hatch) and `touch-*` (two separate rectangles for a shared wall, the owner's choice) carry their
+    points; `neighbours.py` writes them, one file per value the deck uses. The type icons that count go beside them.
+  - `blocked-hatch.svg` is hand-written.
 
 ## Limits
-- Readability was judged from renders and by model reviewers given shuffled, unnamed icons. No person has tested them.
-- Objects are recognised; rule ideas (link or touch, bounty, distance to the hub) are not guessable cold and need a legend
-  or tooltip.
-- Use the marks at 16 px or more; below that, link, touch penalty, tube and coins lose detail.
-- The garden fill is close to the UI's "good" green (`#7bd88f`, met hatches): check on the real board.
-- The red cross of `blocked-hatch` can look like a close button: keep it off anything clickable.
+- No person has tested readability. Rule ideas (distance to the hub, bounty, shared wall) need a legend or tooltip.
+- Show the neighbour marks at 20 px or more: their numbers are small at 16 px.
+- Two separate rectangles can be read as "not touching": say "shares a wall" in the tooltip.
