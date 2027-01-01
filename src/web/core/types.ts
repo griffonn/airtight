@@ -70,6 +70,8 @@ export interface Preview {
   readonly sealed: readonly number[];
   readonly freeTubes: number;
   readonly extraActions: number;
+  /** Whether it takes one of the turn's actions. */
+  readonly usesAction: boolean;
 }
 
 export interface Game {

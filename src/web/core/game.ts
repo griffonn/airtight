@@ -265,13 +265,16 @@ export function createGame(setup: Setup, options: GameOptions): Game {
       const mine = before.players[seat]!;
       const then = after.players[seat]!;
       const placed = actionKind(action) === ActionKind.Tube && mine.freeTubes > 0 ? 1 : 0;
-      const usesAction = actionKind(action) === ActionKind.Buy || actionKind(action) === ActionKind.Scavenge;
+      const boughtTube = actionKind(action) === ActionKind.Tube && mine.freeTubes === 0;
+      const usesAction = actionKind(action) === ActionKind.Buy || actionKind(action) === ActionKind.Scavenge
+        || (boughtTube && config.tubeTakesAction);
       return {
         coins: after.players.map((p, i) => p.coins - before.players[i]!.coins),
         score,
         sealed: then.pieces.flatMap((p, i) => (p.airtight && !mine.pieces[i]?.airtight ? [i] : [])),
         freeTubes: then.freeTubes - mine.freeTubes + placed,
         extraActions: after.actionsLeft - before.actionsLeft + (usesAction ? 1 : 0),
+        usesAction,
       };
     },
     dispose() {

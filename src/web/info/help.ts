@@ -35,8 +35,8 @@ export function showHelp(parent: HTMLElement): void {
     </ol>
 
     <h3>Your turn</h3>
-    <p>Do one of these: <b>buy a room</b> and place it at once, or <b>scavenge</b> for +${c.scavengeCoins} coins. Then end your turn.</p>
-    <p><b>Tubes</b> connect rooms. Before or after your action you may place any number of free tubes, and buy at most one per turn for ${c.tubeCost} coins. A free tube is used first.</p>
+    <p>Do one of these: <b>buy a room</b> and place it at once, <b>buy a tube</b> for ${c.tubeCost} coins and place it, or <b>scavenge</b> for +${c.scavengeCoins} coins. Then end your turn.</p>
+    <p><b>Tubes</b> connect rooms. You can buy at most one per turn. Free tubes take no action: place any number of them before or after your action. A free tube is used first.</p>
 
     <h3>What a room costs</h3>
     <p>You pay the <b>highest tag another player</b> put on it (to that player; tie: the one next clockwise from you),

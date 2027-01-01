@@ -173,7 +173,7 @@ export function randomScenario(seed: number): Scenario {
       contractLater: random(4),
       demandPoints: random(6),
       coinsPerPoint: random(5),
-      tubeTakesAction: random(3) === 0,
+      tubeTakesAction: random(3) !== 0,
     };
   }
   if (set === 'long') config = { ...config, startCoins: 20, scavengeCoins: 9, tubeCost: random(2) };

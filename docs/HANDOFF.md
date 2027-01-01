@@ -12,7 +12,7 @@ are well advanced. A first playable browser UI exists** (2027-01-01), with plain
 | Rooms | 75, 15 of each of 5 types, with shapes, hatches, points and icons. Data only, no art |
 | Rules engine | Works, in TypeScript. Not compiled to WASM |
 | Computer players | Greedy and search (MCTS) bots, built for balance testing |
-| Balance | Measured by bots only; measured under the new turn order (`fairness/turn-order.md`) |
+| Balance | Measured by bots only; under the new tube rule (`fairness/tube-action.md`) |
 | Playable app | First version in `src/web/`: no server, everything runs in the browser. See below |
 | Art, 3D, animation, sound | 2D marks (type colours, icons, textures, bonus and penalty marks) in `design/marks/` (see its README), not yet in the UI. The rest **not started** |
 | Multiplayer | Pass one device around, and bots (easy, normal, hard). Online: **not started** |
@@ -22,7 +22,7 @@ are well advanced. A first playable browser UI exists** (2027-01-01), with plain
 - Each round every player secretly tags the 5 rooms on the shelf with prices 1 to 5 ("Stake"). Buying a room pays the
   highest rival tag to that rival and your own tag to the bank. Unsold rooms gather a bounty.
 - Turns go fewest rooms first; of equals, whoever played later in the previous round.
-- On a turn: buy and place a room, or scavenge 5 coins. Tubes connect rooms.
+- On a turn: buy and place a room, buy and place a tube (2 coins), or scavenge 5 coins. Free tubes take no action.
 - A room with all hatches connected is sealed and pays a bonus by type: quarters (points for the distance to the hub),
   garden (tomatoes), tank (a free tube), engine (coins), reactor (an extra action).
 - Points come from rooms, neighbour icons, contracts, demanded types, bonuses and coins.
@@ -86,7 +86,14 @@ clearly fairer, and scores are closer. Open: stalling is untested (the greedy bo
 with the search bot, 2-player rounds without a purchase rose from 0.03 to 0.34 per game (cause not tested); sealed rooms
 (77 to 78%) are above the aim.
 
-## Room and contract balance as last measured (old turn order, search bot)
+## A bought tube takes the action: built and measured
+
+It is the default (`tubeTakesAction`), in the rules and the UI. A saved game that no longer replays gets a message.
+Bots buy far fewer tubes, and sealed rooms fall to 60 to 61% with the search bot, 56 to 57% with the greedy bot
+(`fairness/tube-action.md`). **The
+owner is happy with these numbers.**
+
+## Room and contract balance as last measured (old turn order and tube rule, search bot)
 
 - Sealed rooms: 74 to 77% (aim 65 to 75%). Types within 0.5 points of each other.
 - The Hold Your Breath contract is completed in 53 to 64% of cases (aim: under 80%).
@@ -97,10 +104,6 @@ with the search bot, 2-player rounds without a purchase rose from 0.03 to 0.34 p
 ## Open tasks
 
 **Finish the rules**
-- **Decided, not done:** a bought tube should take the turn's action (free tubes stay free). To be done in a separate
-  session. The engine already supports it (`tubeTakesAction`). It needs: the default, `rules/v1.md`, the UI's tube texts
-  and preview, a clear message for saved games that no longer replay, retuning and measuring. An earlier trial
-  (`research/11-tube-price-and-action.md`) found strong bots then almost stop buying tubes, and fewer rooms get sealed.
 - Look into stalling and the 2-player rounds without a purchase (above).
 - Small point changes to the outlying rooms.
 - Play with people: fun, clarity, game length, stalling, whether secret tagging every round drags.
@@ -122,7 +125,8 @@ with the search bot, 2-player rounds without a purchase rose from 0.03 to 0.34 p
 - The view gives a player's tomato total only; the UI works out the per-garden counts itself (`src/web/core/game.ts`).
 - Card pictures in `neighbours/cards-*.png` predate the last point changes.
 - `src/deck/candidates/` is unused (ask before deleting).
-- The bot table in `bots.md` may predate the latest deck and bonuses.
+- The bot table in `bots.md` predates the tube rule, and may predate the latest deck and bonuses.
+- The 4-player greedy weights were tuned before the tube rule; a short retune did worse and was not kept.
 
 ## Working notes
 
