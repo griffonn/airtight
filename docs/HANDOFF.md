@@ -13,7 +13,7 @@ are well advanced. A first playable browser UI exists** (2027-01-01), with plain
 | Computer players | Greedy and search (MCTS) bots, built for balance testing |
 | Balance | Measured by bots only; measured under the new turn order (`fairness/turn-order.md`) |
 | Playable app | First version in `src/web/`: no server, everything runs in the browser. See below |
-| Art, 3D, animation, sound | **Not started** |
+| Art, 3D, animation, sound | 2D marks (type colours, icons, textures, bonus and penalty marks) in `design/marks/`, not yet in the UI. The rest **not started** |
 | Multiplayer | Pass one device around, and bots (easy, normal, hard). Online: **not started** |
 
 ## The game in brief

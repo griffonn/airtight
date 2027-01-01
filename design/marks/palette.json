@@ -1,0 +1,22 @@
+{
+  "quarters": {
+    "fill": "#738ce8",
+    "ink": "#111a45"
+  },
+  "garden": {
+    "fill": "#43bd78",
+    "ink": "#06311b"
+  },
+  "tank": {
+    "fill": "#b0f0e2",
+    "ink": "#0c4844"
+  },
+  "engine": {
+    "fill": "#e4622c",
+    "ink": "#2e0d02"
+  },
+  "reactor": {
+    "fill": "#dcc0f6",
+    "ink": "#3a1a63"
+  }
+}
