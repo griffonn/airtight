@@ -11,7 +11,7 @@ are well advanced. A first playable browser UI exists** (2027-01-01), with plain
 | Rooms | 75, 15 of each of 5 types, with shapes, hatches, points and icons. Data only, no art |
 | Rules engine | Works, in TypeScript. Not compiled to WASM |
 | Computer players | Greedy and search (MCTS) bots, built for balance testing |
-| Balance | Measured by bots only; under the new tube rule with the greedy bot (`fairness/tube-action.md`) |
+| Balance | Measured by bots only; under the new tube rule (`fairness/tube-action.md`) |
 | Playable app | First version in `src/web/`: no server, everything runs in the browser. See below |
 | Art, 3D, animation, sound | **Not started** |
 | Multiplayer | Pass one device around, and bots (easy, normal, hard). Online: **not started** |
@@ -69,7 +69,8 @@ with the search bot, 2-player rounds without a purchase rose from 0.03 to 0.34 p
 ## A bought tube takes the action: built and measured
 
 It is the default (`tubeTakesAction`), in the rules and the UI. A saved game that no longer replays gets a message.
-With the greedy bot, players buy far fewer tubes and sealed rooms fall to 56 to 57% (`fairness/tube-action.md`). **The
+Bots buy far fewer tubes, and sealed rooms fall to 60 to 61% with the search bot, 56 to 57% with the greedy bot
+(`fairness/tube-action.md`). **The
 owner is happy with these numbers.**
 
 ## Room and contract balance as last measured (old turn order and tube rule, search bot)
