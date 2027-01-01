@@ -93,19 +93,16 @@ Bots buy far fewer tubes, and sealed rooms fall to 60 to 61% with the search bot
 (`fairness/tube-action.md`). **The
 owner is happy with these numbers.**
 
-## Room and contract balance as last measured (old turn order and tube rule, search bot)
+## Room balance: eleven rooms changed by 1 printed point
 
-- Sealed rooms: 74 to 77% (aim 65 to 75%). Types within 0.5 points of each other.
-- The Hold Your Breath contract is completed in 53 to 64% of cases (aim: under 80%).
-- Strongest rooms: Rusty Afterburner and Condemned Grain Silo (about +2 points). Weakest: Tomato Tunnel, Padded Panic
-  Cube, Lit Stovepipe (about −1.5). Candidates for a change of 1 printed point.
-- Details: `sealing-bonuses/chosen-measured.md`. Its largest batch (900, 300 and 240 games) is summarised only here.
+Measured again under the current rules with the search bot (`fairness/room-points.md`); the earlier list of outliers was
+out of date. Rooms are closer together: 5 are more than 1.5 points from the average, from 9. Types are within 0.5 points.
+Candidates for another point: Salvaged Booster Block and Condemned Grain Silo (strong), Tomato Tunnel (weak).
 
 ## Open tasks
 
 **Finish the rules**
 - Look into stalling and the 2-player rounds without a purchase (above).
-- Small point changes to the outlying rooms.
 - Play with people: fun, clarity, game length, stalling, whether secret tagging every round drags.
 
 **Make it a game** (order is a suggestion)
