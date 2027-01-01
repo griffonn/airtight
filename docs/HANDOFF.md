@@ -2,19 +2,19 @@
 
 Airtight is a digital-only board game for 2 to 4 players: build a space station out of rooms. **The rules and the engine
 are well advanced. A first playable browser UI exists** (2027-01-01), with plain visuals.
-2D art marks are designed and chosen, but not yet in the UI. No person has played it yet.
+2D art marks and pictures of all rooms from Blender are made, but not yet in the UI. No person has played it yet.
 
 ## Readiness
 
 | Part | State |
 |---|---|
 | Rules | Written (`rules/v1.md`) |
-| Rooms | 75, 15 of each of 5 types, with shapes, hatches, points and icons. Data only, no art |
+| Rooms | 75, 15 of each of 5 types, with shapes, hatches, points and icons. Art: pictures in `design/rooms/`, not yet in the UI |
 | Rules engine | Works, in TypeScript. Not compiled to WASM |
 | Computer players | Greedy and search (MCTS) bots, built for balance testing |
 | Balance | Measured by bots only; measured under the new turn order (`fairness/turn-order.md`) |
 | Playable app | First version in `src/web/`: no server, everything runs in the browser. See below |
-| Art, 3D, animation, sound | 2D marks (type colours, icons, textures, bonus and penalty marks) in `design/marks/` (see its README), not yet in the UI. The rest **not started** |
+| Art, 3D, animation, sound | Rooms in Blender, all orientations (`design/rooms/`). 2D marks (type colours, icons, textures, bonus and penalty marks) in `design/marks/` (see its README), neither yet in the UI. The rest **not started** |
 | Multiplayer | Pass one device around, and bots (easy, normal, hard). Online: **not started** |
 
 ## The game in brief
@@ -62,6 +62,14 @@ about $0.92 was used). A Blender set and other attempts were dropped; they are i
 request.
 
 Readability was judged from renders and by model reviewers only.
+
+## Rooms (art): made in Blender, not yet in the UI
+
+`design/rooms/` has a picture of each room in every orientation, for both the shelf and the board, plus the hub and the
+corridors. Scripts build them from the deck and the marks. Its README has the owner's decisions on the look (straight-on
+view from well above, marks painted on the floor, relaxed round and triangular rooms) and how the board must put the pictures together.
+
+The owner approved the look on sample rooms and stations; the full set has not been reviewed yet.
 
 ## Turn order: built and measured
 
@@ -114,7 +122,8 @@ with the search bot, 2-player rounds without a purchase rose from 0.03 to 0.34 p
 - Known gaps: labels are tiny on large fitted stations (zoom in to read them); the phone layout is
   one long page; every turn needs End turn (kept so that Undo works).
 - Hard bot: in the browser it gets 1.5 s per move and 2 s for tags, less than in balance tests.
-- Room design in 3D (agreed to come later) and station view; simple shapes are already fixed.
+- Show the room pictures on the shelf and board: see `design/rooms/README.md`. The floor is drawn on a square
+  grid, like the board now, but walls rise over the cells behind them.
 - Animations: rooms docking, coins paid, sealing bonuses, tomatoes growing, end scoring.
 - Sound and tutorial (a short rules screen and save/resume exist).
 
