@@ -11,7 +11,7 @@ are well advanced. There is no playable game yet:** nothing on screen, and no pe
 | Rooms | 75, 15 of each of 5 types, with shapes, hatches, points and icons. Data only, no art |
 | Rules engine | Works, in TypeScript. Not compiled to WASM |
 | Computer players | Greedy and search (MCTS) bots, built for balance testing |
-| Balance | Measured by bots only; **not yet measured under the new turn order** |
+| Balance | Measured by bots only; measured under the new turn order (`fairness/turn-order.md`) |
 | Playable app | **Not started** |
 | Art, 3D, animation, sound | **Not started** |
 | Online or local multiplayer | **Not started, not discussed** |
@@ -26,7 +26,7 @@ are well advanced. There is no playable game yet:** nothing on screen, and no pe
   garden (tomatoes), tank (a free tube), engine (coins), reactor (an extra action).
 - Points come from rooms, neighbour icons, contracts, demanded types, bonuses and coins.
 
-## Turn order: built, not yet measured
+## Turn order: built and measured
 
 Each round, turns go in order of fewest rooms. Of equals, whoever played later in the previous round goes first. The
 first round runs clockwise from a random start player. This replaced the start passing clockwise. It is in the rules,
@@ -44,10 +44,12 @@ deals per rule (300 games each for 3 and 4 players, 360 for 2), win shares by se
 In that trial games got longer (4 players: 10.1 rounds from 9.4), players scavenged more (3.1 times each from 2.4) and
 finished closer together. **Watch for stalling:** people might skip buying to go first, more than the bots do.
 
-Still to do: retune the greedy weights and measure balance again with the built rule. The bots give no value to going
-first; teaching them that is how to test stalling.
+The built rule has since been measured with retuned greedy weights (`fairness/turn-order.md`). With 4 players it is
+clearly fairer, and scores are closer. Open: stalling is untested (the greedy bot gives no value to going first);
+with the search bot, 2-player rounds without a purchase rose from 0.03 to 0.34 per game (cause not tested); sealed rooms
+(77 to 78%) are above the aim.
 
-## Balance as last measured (old turn order, search bot)
+## Room and contract balance as last measured (old turn order, search bot)
 
 - Sealed rooms: 74 to 77% (aim 65 to 75%). Types within 0.5 points of each other.
 - The Hold Your Breath contract is completed in 53 to 64% of cases (aim: under 80%).
@@ -58,7 +60,7 @@ first; teaching them that is how to test stalling.
 ## Open tasks
 
 **Finish the rules**
-- Retune and measure under the new turn order (above).
+- Look into stalling and the 2-player rounds without a purchase (above).
 - Small point changes to the outlying rooms.
 - Play with people: fun, clarity, game length, stalling, whether secret tagging every round drags.
 
