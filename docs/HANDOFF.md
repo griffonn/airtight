@@ -82,9 +82,12 @@ In that trial games got longer (4 players: 10.1 rounds from 9.4), players scaven
 finished closer together. **Watch for stalling:** people might skip buying to go first, more than the bots do.
 
 The built rule has since been measured with retuned greedy weights (`fairness/turn-order.md`). With 4 players it is
-clearly fairer, and scores are closer. Open: stalling is untested (the greedy bot gives no value to going first);
-with the search bot, 2-player rounds without a purchase rose from 0.03 to 0.34 per game (cause not tested); sealed rooms
-(77 to 78%) are above the aim.
+clearly fairer, and scores are closer.
+
+Stalling (`fairness/stalling.md`): with bots it does not pay. Always staying behind wins 12% of 2-player games. The
+2-player rounds without a purchase (about 0.5 per game, search bot) are mostly rounds 1 and 2 and come from the tie-break:
+skipping when level on rooms lets you go first next. It costs about nothing early, 2 to 7 points later. No rule change
+recommended; whether people stall is still open.
 
 ## A bought tube takes the action: built and measured
 
@@ -104,7 +107,6 @@ owner is happy with these numbers.**
 ## Open tasks
 
 **Finish the rules**
-- Look into stalling and the 2-player rounds without a purchase (above).
 - Small point changes to the outlying rooms.
 - Play with people: fun, clarity, game length, stalling, whether secret tagging every round drags.
 
