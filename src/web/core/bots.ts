@@ -23,7 +23,8 @@ export function createBotChooser(): (request: BotRequest) => Action {
       // Easy tags at random; its turns are the greedy ones.
       easy: createBot('random'),
       normal: createBot('balanced'),
-      hard: createSearchBot({ turns: { simulations: 600, ms: 4000 }, tags: { simulations: 2400, ms: 4000 } }),
+      // With a time limit the search runs that long whatever the count. A turn takes several decisions, so keep each short.
+      hard: createSearchBot({ turns: { simulations: 600, ms: 1500 }, tags: { simulations: 2400, ms: 2000 } }),
     },
   });
   return ({ players, state, kind, seed, stream }) => {

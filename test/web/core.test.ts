@@ -3,6 +3,7 @@ import { actionKind, ActionKind, actionOrientation, actionSlot, actionX, actionY
 import { createBotChooser } from '../../src/web/core/bots.ts';
 import { createGame } from '../../src/web/core/game.ts';
 import { canonical, layout, originOf, oriented, shapeOf } from '../../src/web/core/geometry.ts';
+import { newsStart } from '../../src/web/core/news.ts';
 import { createSelection } from '../../src/web/core/selection.ts';
 
 const choose = createBotChooser();
@@ -83,6 +84,29 @@ describe('the game controller', () => {
     expect(game.snapshot().view).toEqual(before.view);
     expect(game.snapshot().log).toEqual(before.log);
     expect(createGame(setup, { bot, actions: saved }).snapshot().view).toEqual(before.view);
+  });
+
+  it('records who a purchase paid, for the news of that player', () => {
+    const setup = { seats: [{ name: 'A', kind: 'human' as const }, { name: 'B', kind: 'human' as const }], seed: 5 };
+    const game = createGame(setup, { bot: async (r) => choose(r) });
+    for (let i = 0; i < 2; i++) {
+      game.ready();
+      game.submitTags([5, 4, 3, 2, 1]);
+    }
+    const { actor, legal } = game.snapshot();
+    const buy = legal.find((a) => actionKind(a) === ActionKind.Buy)!;
+    const { owner, rival } = game.price(actionSlot(buy), actor)!;
+    game.act(buy);
+    expect(game.snapshot().log.find((e) => e.paid)!.paid).toEqual({ to: owner, coins: rival });
+  });
+
+  it('counts as news what happened after the viewer last played', () => {
+    const entry = (seat: number | null) => ({ round: 0, seat, text: '' });
+    const log = [entry(0), entry(1), entry(null), entry(0), entry(0)];
+    // Playing now: the two own entries at the end are this turn, not the previous one.
+    expect(newsStart(log, 0, true)).toBe(1);
+    expect(newsStart(log, 0, false)).toBe(5);
+    expect(newsStart(log, 1, false)).toBe(2);
   });
 
   it('rotates and flips as seen on screen', () => {

@@ -61,7 +61,8 @@ export function createGame(setup: Setup, options: GameOptions): Game {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let current: Snapshot;
 
-  const say = (round: number, seat: number | null, text: string) => log.push({ round, seat, text });
+  const say = (round: number, seat: number | null, text: string, paid?: LogEntry['paid']) =>
+    log.push({ round, seat, text, ...(paid && { paid }) });
 
   function waiting(): Waiting {
     const seat = engine.seat(state);
@@ -135,7 +136,7 @@ export function createGame(setup: Setup, options: GameOptions): Game {
       const def = config.modules[before.shelf[slot]!.module]!;
       const p = price(slot, actor, before)!;
       const parts = [`${p.rival} to ${nameOf(p.owner)}`, `${p.own} to the bank`, ...(p.bounty ? [`${p.bounty} bounty back`] : [])];
-      say(round, actor, `built ${def.name} (${TYPE_NAMES[def.type]}): paid ${parts.join(', ')}`);
+      say(round, actor, `built ${def.name} (${TYPE_NAMES[def.type]}): paid ${parts.join(', ')}`, { to: p.owner, coins: p.rival });
     } else if (kind === ActionKind.Tube) {
       const free = before.players[actor]!.freeTubes > 0;
       say(round, actor, `placed a tube: ${TUBE_NAMES[actionSlot(action)]!.toLowerCase()} (${free ? 'free' : `${config.tubeCost} coins`})`);

@@ -16,6 +16,17 @@ export function sealBonus(type: number, config: Config, def?: ModuleDef, exhaust
   ][type]!;
 }
 
+/** sealBonus in a few words, for a card. */
+export function sealShort(type: number, config: Config, def: ModuleDef, exhaustCellCount: number): string {
+  return [
+    '2 pts per room to the hub (max 6)',
+    `tomatoes, 1 a round (max ${def.hatches.length + 1})`,
+    '1 free tube',
+    `+${config.engineCoinsPerExhaustCell * exhaustCellCount} coins`,
+    'extra action',
+  ][type]!;
+}
+
 export function iconsText(icons: Icons | null): string {
   if (!icons) return '';
   const each = icons.points > 0 ? `+${icons.points}` : `${icons.points}`;

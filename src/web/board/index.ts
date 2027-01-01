@@ -3,6 +3,7 @@ import './board.css';
 import { actionKind, actionOrientation, actionSlot, actionX, actionY } from '../../engine/actions.ts';
 import { TUBES } from '../../engine/pieces.ts';
 import { ActionKind, type Action, type Shape } from '../../engine/types.ts';
+import { newsStart } from '../core/news.ts';
 import { canonical, layout, originOf, oriented, type Layout, type Oriented, type Placed } from '../core/geometry.ts';
 import { escapeHtml, SEAT_COLOURS, TUBE_NAMES, TYPE_COLOURS, TYPE_NAMES } from '../core/text.ts';
 import type { Held, Snapshot } from '../core/types.ts';
@@ -289,11 +290,29 @@ export const mountBoard: Mount = (el, ui) => {
     return `Price <b>${p.net}</b>: ${p.rival} to ${escapeHtml(snap.setup.seats[p.owner]!.name)} + ${p.own} to the bank${p.bounty ? ` − ${p.bounty} bounty` : ''}`;
   }
 
+  /** What others did since the viewer's last turn, oldest first. */
+  function newsHtml(): string {
+    const { log, viewer, waiting, setup } = snap;
+    if (waiting === 'over' || !setup.seats.some((s) => s.kind === 'human')) return '';
+    const news = log.slice(newsStart(log, viewer, waiting === 'turn'))
+      .filter((e) => e.seat !== viewer && !(e.seat === null && e.text === 'Round 1 begins.'));
+    if (!news.length) return '';
+    const lines = news.map((e) => {
+      if (e.seat === null) return `<li class="event">${escapeHtml(e.text)}</li>`;
+      const mine = e.paid?.to === viewer && e.paid.coins;
+      return `<li${mine ? ' class="pays"' : ''}><button data-seat="${e.seat}" title="Show this station"><i style="background:${
+        SEAT_COLOURS[e.seat]}"></i>${escapeHtml(setup.seats[e.seat]!.name)}</button> ${escapeHtml(e.text)}${
+        mine ? ` <b>(+${mine} coins to ${setup.seats[viewer]!.name === 'You' ? 'you' : escapeHtml(setup.seats[viewer]!.name)})</b>` : ''}</li>`;
+    });
+    return `<div class="news"><b>Since ${setup.seats.filter((s) => s.kind === 'human').length > 1
+      ? `${escapeHtml(setup.seats[viewer]!.name)}'s` : 'your'} last turn</b><ol>${lines.join('')}</ol></div>`;
+  }
+
   function drawStrip(): void {
     const h = holding;
     if (!h) {
-      strip.innerHTML = `<div class="dim">${snap.waiting === 'turn' && seat === snap.actor
-        ? 'Pick a room or a tube on the left to place it. Point at a room to see its details.'
+      strip.innerHTML = `${newsHtml()}<div class="dim">${snap.waiting === 'turn' && seat === snap.actor
+        ? 'Point at a room on the board to see its details.'
         : 'Point at (or tap) a room to see its details.'}</div>`;
       return;
     }
@@ -320,19 +339,19 @@ export const mountBoard: Mount = (el, ui) => {
       const free = h.held.kind === 'tube' && snap.view.players[seat]!.freeTubes > 0;
       message = previewText(ui.game.preview(spot.action), snap, station.pieces, ghost, blocked(after) - blocked(analysis), free);
     } else {
-      message = `<div>${here} legal spot${here === 1 ? '' : 's'} this way round (shaded). Point at the board; click to place.</div>`;
+      message = `<div>${here} legal spot${here === 1 ? '' : 's'} this way round (shaded). ${matchMedia('(pointer: coarse)').matches ? 'Tap one to try it there.' : 'Point at the board; click to place.'}</div>`;
     }
 
     strip.innerHTML = `
       <div class="held-row">
         <b>${escapeHtml(h.name)}</b>
-        <button data-do="rotate" title="R or right click">⟳ Rotate (R)</button>
-        <button data-do="flip" title="F">⇋ Flip (F)</button>
-        <button data-do="drop" title="Esc">✕ Put down (Esc)</button>
+        <button data-do="rotate" title="R or right click">⟳ Rotate<span class="key"> (R)</span></button>
+        <button data-do="flip" title="F">⇋ Flip<span class="key"> (F)</span></button>
+        <button data-do="drop" title="Esc">✕ Put down<span class="key"> (Esc)</span></button>
         <button data-do="place" class="primary" ${spot ? '' : 'disabled'}>Place here</button>
         <span class="turns">${turns.join('')}</span>
       </div>
-      <div class="dim">${priceText(h)}</div>
+      ${spot && total && here ? '' : `<div class="dim">${priceText(h)}</div>`}
       ${message}`;
   }
 
@@ -368,6 +387,8 @@ export const mountBoard: Mount = (el, ui) => {
     drawBar();
     drawStation();
     drawGhost();
+    const list = strip.querySelector('.news ol');
+    if (list) list.scrollTop = list.scrollHeight;
     drawInfo();
     if (auto) fit();
   }

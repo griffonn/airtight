@@ -13,7 +13,15 @@
 .board-key { top: 8px; left: 8px; }
 .board-info[hidden], .board-key[hidden] { display: none; }
 /* A fixed height, so that the station does not jump as the text changes. */
-.board-strip { height: 172px; flex: none; overflow: auto; }
+.board-strip { height: 150px; flex: none; overflow: auto; display: flex; flex-direction: column; }
+.board-strip > * { flex: none; }
+.board-strip > .news { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.news ol { list-style: none; margin: 2px 0 0; padding: 0; overflow: auto; font-size: 13px; }
+.news li { margin-bottom: 2px; }
+.news li.event { color: var(--dim); }
+.news li.pays { color: var(--good); }
+.news li button { border: 0; background: none; padding: 0; font-weight: 700; color: var(--text); }
+.news li button i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
 .board-strip > div + div { margin-top: 4px; }
 .held-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .held-row .turns { display: flex; flex-wrap: wrap; gap: 2px; }
@@ -63,3 +71,10 @@
 .swatch.airtight { background: var(--line); border: 2px solid #fff; }
 .swatch.spot { background: rgb(255 200 61 / .3); }
 .chip-html { display: inline-block; width: 14px; text-align: center; color: #0a0f1a; border-radius: 2px; }
+@media (pointer: coarse) {
+  .board .key { display: none; }
+  .held-row button { min-height: 36px; }
+}
+@media (max-width: 1000px) {
+  .board-strip { height: 170px; }
+}

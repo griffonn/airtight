@@ -8,10 +8,8 @@
 .setup .seat input { flex: 1; min-width: 0; }
 
 .info { display: flex; flex-direction: column; height: 100%; gap: 6px; }
-.info h3 { margin: 8px 0 4px; font-size: 14px; }
+.info h3 { margin: 6px 0 3px; font-size: 14px; }
 .info .bar { display: flex; flex-wrap: wrap; gap: 4px; }
-.info .warn { color: var(--accent); font-weight: 600; }
-.info .doing { font-weight: 600; }
 .info .top { flex: 1 1 0; min-height: 0; overflow: auto; }
 .info .card { border: 1px solid var(--line); border-left: 4px solid var(--seat); border-radius: 6px; padding: 4px 6px; margin-bottom: 4px; }
 .info .card.acting { background: var(--panel); border-color: var(--accent); border-left-color: var(--seat); }
@@ -26,16 +24,17 @@
 .info .breakdown th { text-align: left; font-weight: normal; }
 .info .breakdown td { text-align: right; }
 .info ul { list-style: none; margin: 0; padding: 0; }
-.info li { margin-bottom: 8px; }
-.info .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
-.info .chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 10px; padding: 0 6px; }
-.info .chip.done { border-color: var(--good); }
-.info .log { flex: 0 0 28%; min-height: 110px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+
+.info li { margin-bottom: 4px; }
+.info .line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+.info .small { font-size: 12px; color: var(--dim); line-height: 1.25; }
+.info .chips { display: flex; flex-wrap: wrap; gap: 3px; margin-left: auto; font-size: 12px; }
+.info .chip { display: inline-block; border: 1px solid transparent; border-bottom: 3px solid var(--seat); border-radius: 3px; padding: 0 3px; }
+.info .chip.done { border-color: var(--good) var(--good) var(--seat); }
+.info .log { flex: 0 0 22%; font-size: 13px; min-height: 110px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
 .info .log h4 { margin: 6px 0 2px; font-size: 12px; color: var(--dim); }
 .info .log p { margin: 0 0 3px; }
 .info .log .event { color: var(--dim); }
-.info .log .fresh { background: var(--panel); box-shadow: inset 2px 0 var(--accent); padding-left: 5px; }
-.info .log .since { border-top: 1px solid var(--accent); color: var(--accent); font-size: 12px; margin: 2px 0 6px; }
 @media (max-width: 1000px) {
   .info { height: auto; }
   .info .top { flex: none; }

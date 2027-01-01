@@ -20,6 +20,8 @@ export interface LogEntry {
   /** Null for game events (new round, reveal). */
   readonly seat: number | null;
   readonly text: string;
+  /** Coins one player received from this purchase. */
+  readonly paid?: { readonly to: number; readonly coins: number };
 }
 
 export interface Snapshot {

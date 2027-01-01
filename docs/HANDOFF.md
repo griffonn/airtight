@@ -1,7 +1,7 @@
 # Handoff: where the game stands (2027-01-01)
 
 Airtight is a digital-only board game for 2 to 4 players: build a space station out of rooms. **The rules and the engine
-are well advanced. There is no playable game yet:** nothing on screen, and no person has played it.
+are well advanced. A first playable browser UI exists** (2027-01-01), with plain visuals. No person has played it yet.
 
 ## Readiness
 
@@ -12,9 +12,9 @@ are well advanced. There is no playable game yet:** nothing on screen, and no pe
 | Rules engine | Works, in TypeScript. Not compiled to WASM |
 | Computer players | Greedy and search (MCTS) bots, built for balance testing |
 | Balance | Measured by bots only; **not yet measured under the new turn order** |
-| Playable app | **Not started** |
+| Playable app | First version in `src/web/`: no server, everything runs in the browser |
 | Art, 3D, animation, sound | **Not started** |
-| Online or local multiplayer | **Not started, not discussed** |
+| Multiplayer | Pass one device around, and bots (easy, normal, hard). Online: **not started** |
 
 ## The game in brief
 
@@ -63,18 +63,16 @@ first; teaching them that is how to test stalling.
 - Play with people: fun, clarity, game length, stalling, whether secret tagging every round drags.
 
 **Make it a game** (none started; order is a suggestion)
-- Decide how people play: one device passed around, online, against bots, or several of these.
-- A plain playable version in the browser, with greedy bots as opponents first (a terminal app was discussed and is
-  not recommended: hatches and links are hard to read in text, and the work would be redone). Not yet decided by the owner.
-  `bench/shapes.ts` already draws rooms as SVG. It should show: shelf, tagging, placing rooms (rotate, flip, legal spots), tubes, scores.
-  Show what the rules make hard to see: prices, who goes first, what is sealed, tomatoes per garden, exhaust cells.
-- Bots as opponents: difficulty levels, and check the search bot's speed in a browser.
+- Play the browser version and fix what feels wrong. Run it with `pnpm dev`; `pnpm build` writes static files to `dist/`.
+- Known gaps: a rival's new room isn't highlighted on their station; labels are tiny on large stations; the phone layout is
+  one long page; every turn needs End turn (kept so that Undo works).
+- Hard bot: in the browser it gets 1.5 s per move and 2 s for tags, less than in balance tests.
 - Room design in 3D (agreed to come later) and station view; simple shapes are already fixed.
 - Animations: rooms docking, coins paid, sealing bonuses, tomatoes growing, end scoring.
-- Sound, tutorial, rules screen, save and resume.
+- Sound and tutorial (a short rules screen and save/resume exist).
 
 **Tidy up**
-- The view gives a player's tomato total only; a screen needs them per garden.
+- The view gives a player's tomato total only; the UI works out the per-garden counts itself (`src/web/core/game.ts`).
 - Card pictures in `neighbours/cards-*.png` predate the last point changes.
 - `src/deck/candidates/` is unused (ask before deleting).
 - The bot table in `bots.md` may predate the latest deck and bonuses.

@@ -12,5 +12,5 @@ input, select { font: inherit; color: inherit; background: var(--bg); border: 1p
 #table > div { min-height: 0; overflow: auto; position: relative; }
 @media (max-width: 1000px) {
   #table { grid-template-columns: 1fr; height: auto; }
-  #board { height: 70vh; order: -1; }
+  #board { height: 72vh; order: -1; }
 }

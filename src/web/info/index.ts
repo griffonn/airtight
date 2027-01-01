@@ -4,12 +4,14 @@ import { CONTRACT_TEXT, escapeHtml, SCORE_PARTS, SEAT_COLOURS, TYPE_COLOURS, TYP
 import type { Snapshot } from '../core/types.ts';
 import type { Mount } from '../core/ui.ts';
 import { showHelp } from './help.ts';
-import { newsStart, roomsOf, type Rooms } from './model.ts';
+import { roomsOf, type Rooms } from './model.ts';
 import { showOver, winners } from './over.ts';
 import { requestRematch } from './setup.ts';
 
-const ORDINAL = ['1st', '2nd', '3rd', '4th'];
 const swatch = (seat: number) => `<span class="swatch" style="background:${SEAT_COLOURS[seat]}"></span>`;
+/** One player's figure: underlined in their colour, boxed green when it counts. */
+const chip = (seat: number, text: string, done: boolean, name: string) =>
+  `<span class="chip${done ? ' done' : ''}" style="--seat:${SEAT_COLOURS[seat]}" title="${name}">${text}</span>`;
 const typeName = (type: number) => `<b style="color:${TYPE_COLOURS[type]}">${TYPE_NAMES[type]}</b>`;
 
 export const mountInfo: Mount = (el, ui) => {
@@ -20,7 +22,6 @@ export const mountInfo: Mount = (el, ui) => {
       <button data-act="scores" hidden>Scores</button>
       <button data-act="quit">New / quit</button>
     </div>
-    <div class="round"></div>
     <div class="top"><div class="players"></div><div class="goals"></div></div>
     <h3>Log <span class="dim">(newest first)</span></h3>
     <div class="log"></div>
@@ -40,41 +41,27 @@ export const mountInfo: Mount = (el, ui) => {
     q(sel).innerHTML = html;
   }
 
-  function roundLine(snap: Snapshot): string {
-    const { view, waiting, actor } = snap;
-    const name = actor < 0 ? '' : escapeHtml(snap.setup.seats[actor]!.name);
-    const doing = {
-      tags: `${name}: set price tags`,
-      turn: `${name}: play your turn`,
-      handoff: `Pass the device to ${name}`,
-      bot: view.phase === 0 ? `${name} is tagging…` : `${name} is playing…`,
-      over: `Game over: ${winners(snap).map((s) => escapeHtml(snap.setup.seats[s]!.name)).join(' and ')} won`,
-    }[waiting];
-    return `<b>Round ${view.round + 1}</b>${view.lastRound ? ' <span class="warn">· last round</span>' : ` <span class="dim">· ${view.deckLeft} rooms left in the deck</span>`}
-      <div class="doing">${actor < 0 ? '' : swatch(actor)} ${doing}</div>`;
-  }
-
   function playerCard(snap: Snapshot, seat: number, rooms: Rooms, shown: number): string {
     const { view, actor } = snap;
     const player = view.players[seat]!;
     const score = snap.scores[seat]!;
     const position = view.order.indexOf(seat);
     let status = '';
-    if (view.phase === 0) status = seat === actor ? 'tagging now' : seat < actor ? 'tags done' : 'to tag';
-    else if (view.phase === 1) status = seat === actor ? 'playing now' : position < view.order.indexOf(actor) ? 'has played' : 'to play';
+    if (view.phase === 0) status = seat === actor ? 'tagging' : seat < actor ? 'tags done' : '';
+    else if (view.phase === 1) status = seat === actor ? 'playing' : position < view.order.indexOf(actor) ? 'has played' : 'to play';
     else status = winners(snap).includes(seat) ? 'winner ★' : '';
     const kind = snap.setup.seats[seat]!.kind;
     return `<div class="card${seat === actor ? ' acting' : ''}${seat === shown ? ' shown' : ''}" style="--seat:${SEAT_COLOURS[seat]}">
       <button class="who" data-act="station" data-seat="${seat}" title="Show this station">
         ${swatch(seat)} <b>${escapeHtml(snap.setup.seats[seat]!.name)}</b>${kind === 'human' ? '' : ` <span class="dim">${kind}</span>`}
-        <span class="status" title="Turn order this round${seat === shown ? '; their station is on the board' : ''}">${view.phase === 2 ? '' : `${ORDINAL[position]} · `}${status}${seat === shown ? ' · 👁' : ''}</span>
+        <span class="status">${status}${seat === shown ? ' · 👁' : ''}</span>
       </button>
       <div class="stats">
-        <span title="Coins">🪙 <b>${player.coins}</b> coins</span>
+        <span title="Coins">🪙 <b>${player.coins}</b></span>
         <button class="score" data-act="breakdown" data-seat="${seat}" aria-expanded="${open.has(seat)}" title="Score if the game ended now"><b>${score.total}</b> points ${open.has(seat) ? '▾' : '▸'}</button>
-        <span>${rooms.count} room${rooms.count === 1 ? '' : 's'}, ${rooms.airtight} airtight</span>
-        <span title="Free tubes">tubes ${player.freeTubes}</span>
-        <span title="Tomatoes, 1 point each">🍅 ${player.tomatoes}</span>
+        <span title="${rooms.airtight} of them airtight">${rooms.count} room${rooms.count === 1 ? '' : 's'} (${rooms.airtight} airtight)</span>
+        ${player.freeTubes ? `<span title="Free tubes">${player.freeTubes} free tube${player.freeTubes > 1 ? 's' : ''}</span>` : ''}
+        ${player.tomatoes ? `<span title="Tomatoes, 1 point each">🍅 ${player.tomatoes}</span>` : ''}
       </div>
       ${open.has(seat) ? `<table class="breakdown"><caption class="dim">If the game ended now</caption>${SCORE_PARTS.map(([key, label]) =>
         `<tr><th>${label}</th><td>${score[key]}</td></tr>`).join('')}</table>` : ''}
@@ -93,30 +80,23 @@ export const mountInfo: Mount = (el, ui) => {
       const people = view.players.map((p, seat) => {
         const points = p.contractPoints[i];
         const state = points ? `✓ +${points}` : progress(contract, seat);
-        return state ? `<span class="chip${points ? ' done' : ''}" title="${names[seat]}">${swatch(seat)} ${state}</span>` : '';
+        return state ? chip(seat, state, !!points, names[seat]!) : '';
       }).join('');
-      return `<li><b>${CONTRACT_TEXT[contract]!.name}</b> <span class="dim">${taken ? `now worth ${config.contractLater}` : `first: ${config.contractFirst}, later: ${config.contractLater}`}</span>
-        <div>${CONTRACT_TEXT[contract]!.text}</div><div class="chips">${people}</div></li>`;
+      const { name, text } = CONTRACT_TEXT[contract]!;
+      return `<li><div class="line"><b>${name}</b> <span class="dim">+${taken ? config.contractLater : config.contractFirst}${
+        taken ? '' : ' first'}</span><span class="chips">${people}</span></div><div class="small">${text}</div></li>`;
     }).join('');
     const demand = snap.demand.map((type) => {
       const most = Math.max(1, ...rooms.map((r) => r.types[type]!));
-      const leaders = rooms.flatMap((r, seat) => (r.types[type] === most ? [names[seat]!] : []));
-      return `<li>${typeName(type)}
-        <div class="chips">${rooms.map((r, seat) =>
-          `<span class="chip${r.types[type] === most ? ' done' : ''}" title="${names[seat]}">${swatch(seat)} ${r.types[type]}</span>`).join('')}</div>
-        <div class="dim">${leaders.length ? `Leading: ${leaders.join(', ')}` : 'Nobody has one yet'}</div></li>`;
+      return `<li class="line">${typeName(type)}<span class="chips">${rooms.map((r, seat) =>
+        chip(seat, String(r.types[type]), r.types[type] === most, names[seat]!)).join('')}</span></li>`;
     }).join('');
     return `<h3>Contracts</h3><ul>${contracts}</ul>
-      <h3>In demand <span class="dim">(most rooms: +${config.demandPoints})</span></h3><ul>${demand}</ul>`;
+      <h3>In demand <span class="dim">(+${config.demandPoints} for the most rooms)</span></h3><ul>${demand}</ul>`;
   }
 
   function log(snap: Snapshot): string {
-    const { setup, viewer, waiting } = snap;
-    const anyHuman = setup.seats.some((s) => s.kind === 'human');
-    const news = anyHuman && waiting !== 'over' ? newsStart(snap.log, viewer, waiting === 'turn') : snap.log.length;
-    const hasNews = news > 0 && snap.log.slice(news).some((e) => e.seat !== null && e.seat !== viewer);
-    const since = setup.seats[viewer]!.name === 'You' || setup.seats.filter((s) => s.kind === 'human').length === 1
-      ? 'your' : `${escapeHtml(setup.seats[viewer]!.name)}'s`;
+    const { setup } = snap;
     let html = '';
     let round = -1;
     for (let i = snap.log.length - 1; i >= 0; i--) {
@@ -125,10 +105,8 @@ export const mountInfo: Mount = (el, ui) => {
         round = entry.round;
         html += `<h4>Round ${round + 1}</h4>`;
       }
-      const fresh = hasNews && i >= news && entry.seat !== viewer;
-      html += `<p class="${entry.seat === null ? 'event' : ''}${fresh ? ' fresh' : ''}">${entry.seat === null ? '' :
+      html += `<p class="${entry.seat === null ? 'event' : ''}">${entry.seat === null ? '' :
         `${swatch(entry.seat)} <b>${escapeHtml(setup.seats[entry.seat]!.name)}</b> `}${escapeHtml(entry.text)}</p>`;
-      if (hasNews && i === news) html += `<div class="since">▲ since ${since} last turn</div>`;
     }
     return html;
   }
@@ -145,7 +123,6 @@ export const mountInfo: Mount = (el, ui) => {
     const snap = game.snapshot();
     const rooms = snap.view.players.map((_, seat) => roomsOf(snap, seat));
     const shown = selection.get().station ?? snap.actor;
-    write('.round', roundLine(snap));
     write('.players', rooms.map((r, seat) => playerCard(snap, seat, r, shown)).join(''));
     write('.goals', goals(snap, rooms));
     write('.log', log(snap));

@@ -107,8 +107,11 @@ export function showSetup(el: HTMLElement, saved: SavedGame | null, start: (s: S
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const used = new Set<string>();
+    const several = seats.filter((s) => s.kind === 'human').length > 1;
     const finished = seats.map((seat, i) => {
-      const base = seat.name.trim() || defaultName(i, seat.kind);
+      let base = seat.name.trim() || defaultName(i, seat.kind);
+      // "You" says nothing when several people share the device.
+      if (several && base === 'You') base = `Player ${i + 1}`;
       let name = base;
       for (let n = 2; used.has(name); n++) name = `${base} ${n}`;
       used.add(name);

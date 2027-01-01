@@ -1,6 +1,6 @@
 /** What the panel derives from a snapshot. */
 import { layout, type Placed } from '../core/geometry.ts';
-import type { LogEntry, Snapshot } from '../core/types.ts';
+import type { Snapshot } from '../core/types.ts';
 
 export interface Rooms {
   readonly count: number;
@@ -46,15 +46,4 @@ export function roomsOf(snap: Snapshot, seat: number): Rooms {
     group,
     hug: Math.max(0, ...near.map((n) => n.length)),
   };
-}
-
-/**
- * The index of the first log entry that is news to the viewer: everything after their previous turn. Their own actions in
- * the turn they are playing now are not counted as that previous turn.
- */
-export function newsStart(log: readonly LogEntry[], viewer: number, playing: boolean): number {
-  let i = log.length - 1;
-  if (playing) while (i >= 0 && log[i]!.seat === viewer) i--;
-  while (i >= 0 && log[i]!.seat !== viewer) i--;
-  return i + 1;
 }
