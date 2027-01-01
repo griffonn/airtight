@@ -3,17 +3,15 @@
 Airtight is a digital-only board game for 2 to 4 players: build a space station out of rooms. **The rules and the engine
 are well advanced. There is no playable game yet:** nothing on screen, and no person has played it.
 
-All work is on branch `claude/brave-fermat-h2z1qn`, not merged and with no pull request.
-
 ## Readiness
 
 | Part | State |
 |---|---|
-| Rules | Written (`rules/v1.md`). One decided change is not in them yet (turn order, below) |
+| Rules | Written (`rules/v1.md`) |
 | Rooms | 75, 15 of each of 5 types, with shapes, hatches, points and icons. Data only, no art |
-| Rules engine | Works, in TypeScript, without that change. Not compiled to WASM |
+| Rules engine | Works, in TypeScript. Not compiled to WASM |
 | Computer players | Greedy and search (MCTS) bots, built for balance testing |
-| Balance | Measured by bots only; good under the old turn order |
+| Balance | Measured by bots only; **not yet measured under the new turn order** |
 | Playable app | **Not started** |
 | Art, 3D, animation, sound | **Not started** |
 | Online or local multiplayer | **Not started, not discussed** |
@@ -22,42 +20,32 @@ All work is on branch `claude/brave-fermat-h2z1qn`, not merged and with no pull 
 
 - Each round every player secretly tags the 5 rooms on the shelf with prices 1 to 5 ("Stake"). Buying a room pays the
   highest rival tag to that rival and your own tag to the bank. Unsold rooms gather a bounty.
+- Turns go fewest rooms first; of equals, whoever played later in the previous round.
 - On a turn: buy and place a room, or scavenge 5 coins. Tubes connect rooms.
 - A room with all hatches connected is sealed and pays a bonus by type: quarters (points for the distance to the hub),
   garden (tomatoes), tank (a free tube), engine (coins), reactor (an extra action).
 - Points come from rooms, neighbour icons, contracts, demanded types, bonuses and coins.
 
-## Decided, not yet built: fewest rooms goes first
+## Turn order: built, not yet measured
 
 Each round, turns go in order of fewest rooms. Of equals, whoever played later in the previous round goes first. The
-first round runs clockwise from a random start player. This replaces the start passing clockwise.
+first round runs clockwise from a random start player. This replaced the start passing clockwise. It is in the rules,
+engine, views, the balanced tagger and the reference model; typecheck and the 139 tests passed.
 
-Why: today the later seats lose with 4 players (`fairness/seats.md`). In a test with bots, on the same deals per rule
-(300 games each for 3 and 4 players, 360 for 2), win shares by seat were:
+Why: under the old order the later seats lost with 4 players (`fairness/seats.md`). In a trial with bots, on the same
+deals per rule (300 games each for 3 and 4 players, 360 for 2), win shares by seat were:
 
-| Players | Today | Fewest rooms first |
+| Players | Old order | Fewest rooms first |
 |---|---|---|
 | 4 | 37 / 27 / 19 / 17 | 24 / 27 / 23 / 25 |
 | 3 | 33 / 27 / 40 | 30 / 36 / 34 |
 | 2 | 53 / 47 | 50 / 50 |
 
-The cause, found with the greedy bot (1,200 to 2,500 games per test): going early in the last two rounds, above all the
-last, is worth a lot, and the game's length hands those turns to the same seats. See `fairness/seats.md`.
+In that trial games got longer (4 players: 10.1 rounds from 9.4), players scavenged more (3.1 times each from 2.4) and
+finished closer together. **Watch for stalling:** people might skip buying to go first, more than the bots do.
 
-Games get longer (4 players: 10.1 rounds from 9.4), players scavenge more (3.1 times each from 2.4) and finish closer
-together. **Watch for stalling:** people might skip buying to go first, more than the bots do.
-
-To build it:
-
-1. `rules/v1.md`: Setup, Turns and End of round. The price tie rule ("nearest clockwise from the buyer") was left as it
-   is in the test.
-2. Engine: keep the round's order and each player's room count in the state (`layout.ts`); set the order when a round
-   starts (`round.ts`); the next turn follows it; count rooms on purchase (`turn.ts`).
-3. `bots/tags/balanced.ts` assumes clockwise turns when it guesses who will buy.
-4. The views need the order, not only `startSeat`.
-5. The reference model in `test/reference/` must be changed from the rules alone, then the differential tests run.
-6. Retune the greedy weights, then measure balance again. The bots give no value to going first; teaching them that
-   is how to test stalling.
+Still to do: retune the greedy weights and measure balance again with the built rule. The bots give no value to going
+first; teaching them that is how to test stalling.
 
 ## Balance as last measured (old turn order, search bot)
 
@@ -70,13 +58,15 @@ To build it:
 ## Open tasks
 
 **Finish the rules**
-- Build the new turn order and measure again (above).
+- Retune and measure under the new turn order (above).
 - Small point changes to the outlying rooms.
 - Play with people: fun, clarity, game length, stalling, whether secret tagging every round drags.
 
 **Make it a game** (none started; order is a suggestion)
 - Decide how people play: one device passed around, online, against bots, or several of these.
-- A plain playable version in the browser: shelf, tagging, placing rooms (rotate, flip, legal spots), tubes, scores.
+- A plain playable version in the browser, with greedy bots as opponents first (a terminal app was discussed and is
+  not recommended: hatches and links are hard to read in text, and the work would be redone). Not yet decided by the owner.
+  `bench/shapes.ts` already draws rooms as SVG. It should show: shelf, tagging, placing rooms (rotate, flip, legal spots), tubes, scores.
   Show what the rules make hard to see: prices, who goes first, what is sealed, tomatoes per garden, exhaust cells.
 - Bots as opponents: difficulty levels, and check the search bot's speed in a browser.
 - Room design in 3D (agreed to come later) and station view; simple shapes are already fixed.
@@ -91,7 +81,7 @@ To build it:
 
 ## Working notes
 
-- Checks: `pnpm typecheck`, `pnpm test`. All passed at `5b25a5e`; later commits change documents only.
+- Checks: `pnpm typecheck`, `pnpm test`.
 - Use the search bot (MCTS) for balance decisions. Compare rules on the same deals, and do not draw causes from
   comparing long games with short ones: length depends on how a game went.
 - The owner decides rule changes. Reply in English, plainly and briefly, and push back where something seems wrong.

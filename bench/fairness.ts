@@ -90,7 +90,7 @@ function play(a: Analysis, seats: readonly Bot[], seed: number, sums: Sums): voi
     const round = state[ROUND]!;
     const tagging = engine.phase(state) === Phase.Tags;
     const view = engine.view(state);
-    const order = (seat - view.startSeat + n) % n;
+    const order = view.order.indexOf(seat);
     if (!tagging && fresh) {
       const slots = new Set<number>();
       for (let i = 0, count = engine.legalActions(state, legal); i < count; i++) {

@@ -5,7 +5,7 @@ import { module } from './reference/arbitrary.ts';
 import { TUBES, orientations } from './reference/geometry.ts';
 import { END_TURN, Reference, SCAVENGE, encodePlace, encodeTags } from './reference/index.ts';
 import {
-  birdsGame, crowdedGame, exhaustGame, hugGame, idleGame, lastRoundGame, loopGame, reactorGame, shortcutGame, tieGame, tomatoGame,
+  birdsGame, crowdedGame, exhaustGame, hugGame, idleGame, lastRoundGame, loopGame, orderGame, reactorGame, shortcutGame, tieGame, tomatoGame,
   type Script,
 } from './reference/scenarios.ts';
 import { birds, connections, groupHug, hasLoop, oneOfEach, place, type Piece } from './reference/station.ts';
@@ -99,10 +99,10 @@ describe(lastRoundGame.name, () => {
     expect(game.legalActions()).toEqual([END_TURN]);
   });
 
-  it('refills, passes the start and ages the shelf', () => {
+  it('refills, gives the later of two equals the start and ages the shelf', () => {
     const game = play(lastRoundGame, 7);
     expect(game.view()).toMatchObject({
-      phase: Phase.Tags, round: 1, startSeat: 1, seat: 0, lastRound: true, deckLeft: 0,
+      phase: Phase.Tags, round: 1, order: [1, 0], startSeat: 1, seat: 0, lastRound: true, deckLeft: 0,
       shelf: [{ module: 6, age: 0 }, { module: 1, age: 1 }, { module: 8, age: 0 }, { module: 3, age: 1 }, { module: 4, age: 1 }],
       tags: [null, null],
     });
@@ -129,7 +129,7 @@ describe(lastRoundGame.name, () => {
   it('ends after the last round', () => {
     const game = play(lastRoundGame);
     expect(game.view()).toMatchObject({
-      phase: Phase.Over, round: 1, startSeat: 1, seat: -1, lastRound: true, actionsLeft: 0, mayEndTurn: false,
+      phase: Phase.Over, round: 1, order: [1, 0], startSeat: 1, seat: -1, lastRound: true, actionsLeft: 0, mayEndTurn: false,
       tubeBought: false, tags: [null, null],
       shelf: [{ module: 6, age: 1 }, null, { module: 8, age: 1 }, { module: 3, age: 2 }, { module: 4, age: 2 }],
     });
@@ -145,8 +145,8 @@ describe(tieGame.name, () => {
     // Seat 1 buys slot 0; seats 0 and 2 both tagged it 5. Seat 2 comes first clockwise.
     expect(coins(play(tieGame, 4))).toEqual([10, 4, 15]);
     // Seat 2 buys slot 1; seats 0 and 1 both tagged it 1; seat 0 comes first. Price 2, bounty 3: a net gain of 1.
-    const game = play(tieGame, 13);
-    expect(coins(game)).toEqual([16, 4, 21]);
+    const game = play(tieGame, 15);
+    expect(coins(game)).toEqual([21, 4, 21]);
     expect(game.events).toContain('purchase with net gain');
   });
 
@@ -157,9 +157,44 @@ describe(tieGame.name, () => {
 
   it('ends when the last round is played out', () => {
     const game = play(tieGame);
-    expect(game.view()).toMatchObject({ phase: Phase.Over, round: 3, startSeat: 1, deckLeft: 0 });
+    expect(game.view()).toMatchObject({ phase: Phase.Over, round: 3, order: [2, 1, 0], startSeat: 2, deckLeft: 0 });
     // Nobody buys in the last round either.
     expect(game.events).toContain('deck-out ending');
+  });
+});
+
+describe(orderGame.name, () => {
+  /** The view at the tag phase of each round; a round is 4 tags and 8 turn actions, plus the tube in round 3. */
+  const starts = [0, 12, 24, 36, 49];
+  const expected = [[2, 3, 0, 1], [1, 3, 0, 2], [3, 1, 2, 0], [1, 0, 2, 3], [1, 3, 2, 0]];
+
+  it('puts fewest modules first and reverses equals from round to round', () => {
+    starts.forEach((at, round) => {
+      expect(play(orderGame, at).view(), `round ${round}`).toMatchObject({
+        phase: Phase.Tags, round, order: expected[round], startSeat: expected[round]![0], seat: 0,
+      });
+    });
+  });
+
+  it('plays each round in that order, fixed even when the counts change during it', () => {
+    const game = new Reference(orderGame.config, orderGame.deal);
+    const turns: number[][] = [[], [], [], []];
+    for (const action of orderGame.actions) {
+      if (game.phase === Phase.Turn) {
+        expect(game.view().order).toEqual(expected[game.round]);
+        if (action === END_TURN) turns[game.round]!.push(game.seat());
+      }
+      game.apply(action);
+    }
+    expect(turns).toEqual(expected.slice(0, 4));
+  });
+
+  it('does not count tubes or the hub', () => {
+    const game = play(orderGame);
+    expect(game.players.map((p) => p.pieces.map((q) => q.kind))).toEqual([
+      ['hub', 'module'], ['hub', 'tube'], ['hub', 'module'], ['hub', 'module'],
+    ]);
+    expect(game.view().order).toEqual([1, 3, 2, 0]);
   });
 });
 

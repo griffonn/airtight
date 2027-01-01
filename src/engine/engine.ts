@@ -1,7 +1,7 @@
 /** Puts the parts together behind the Engine interface: which part handles a call depends on the phase. */
 import { actionKind } from './actions.ts';
 import { reshuffleUnseenDeck } from './deal.ts';
-import { createRules, PHASE, SEAT, START_SEAT, type Rules } from './layout.ts';
+import { createRules, ORDER, PHASE, SEAT, type Rules } from './layout.ts';
 import { stake } from './pricing.ts';
 import { endTurn, setUpGame } from './round.ts';
 import { PARTS, scoreStation } from './scoring.ts';
@@ -15,7 +15,7 @@ export function applyAction(rules: Rules, s: Int32Array, action: Action, put?: t
   if (s[PHASE] === Phase.Tags) {
     if (applyTags(rules, s, action)) {
       s[PHASE] = Phase.Turn;
-      startTurn(s, s[START_SEAT]!);
+      startTurn(s, s[ORDER]!);
     }
   } else if (actionKind(action) === ActionKind.EndTurn) endTurn(rules, s);
   else applyTurnAction(rules, s, action, put);

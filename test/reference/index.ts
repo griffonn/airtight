@@ -51,7 +51,8 @@ export class Reference implements ReferenceGame {
   phase: Phase = Phase.Tags;
   round = 0;
   lastRound = false;
-  startSeat: number;
+  /** The seats in this round's turn order, fixed when the round starts. */
+  order: number[];
   shelf: ({ module: number; age: number } | null)[];
   deckNext = 5;
   tags: (readonly number[] | null)[];
@@ -69,7 +70,7 @@ export class Reference implements ReferenceGame {
   constructor(config: Config, deal: Deal) {
     this.config = config;
     this.deal = deal;
-    this.startSeat = deal.startSeat;
+    this.order = Array.from({ length: config.players }, (_, i) => (deal.startSeat + i) % config.players);
     this.shelf = [0, 1, 2, 3, 4].map((i) => ({ module: deal.order[i]!, age: 0 }));
     this.tags = Array.from({ length: config.players }, () => null);
     this.players = Array.from({ length: config.players }, () => ({
@@ -84,7 +85,7 @@ export class Reference implements ReferenceGame {
   seat(): number {
     if (this.phase === Phase.Over) return -1;
     if (this.phase === Phase.Tags) return this.tags.filter((t) => t !== null).length;
-    return (this.startSeat + this.turnsDone) % this.config.players;
+    return this.order[this.turnsDone]!;
   }
 
   current(): Player {
@@ -100,7 +101,8 @@ export class Reference implements ReferenceGame {
       phase: this.phase,
       round: this.round,
       lastRound: this.lastRound,
-      startSeat: this.startSeat,
+      startSeat: this.order[0]!,
+      order: [...this.order],
       seat: this.seat(),
       actionsLeft: this.phase === Phase.Turn ? this.actionsLeft : 0,
       mayEndTurn: this.mayEndTurn(),
@@ -280,7 +282,7 @@ export class Reference implements ReferenceGame {
       return;
     }
     this.round++;
-    this.startSeat = (this.startSeat + 1) % this.config.players;
+    this.order = this.nextOrder();
     this.phase = Phase.Tags;
     this.boughtThisRound = false;
     for (let slot = 0; slot < 5; slot++) {
@@ -292,6 +294,20 @@ export class Reference implements ReferenceGame {
       this.lastRound = true;
       if (this.shelf.includes(null)) this.events.push('partial last shelf');
     }
+  }
+
+  /** Fewest modules first; of equals, whoever played later in the round just ended goes first. */
+  private nextOrder(): number[] {
+    const modules = (seat: number) => this.players[seat]!.pieces.filter((p) => p.kind === 'module').length;
+    // Latest player first; the sort is stable, so equals stay that way round.
+    const next = [...this.order].reverse().sort((a, b) => modules(a) - modules(b));
+    const counts = next.map(modules);
+    const distinct = new Set(counts).size;
+    if (distinct < next.length) this.events.push('turn order tie');
+    if (distinct > 1) this.events.push('turn order by modules');
+    if (counts.some((c, i) => counts[i + 2] === c)) this.events.push('turn order tie of three or more');
+    if (next.some((s, i) => s !== (next[0]! + i) % next.length)) this.events.push('turn order not clockwise');
+    return next;
   }
 
   private applyPlacement(action: Action): void {

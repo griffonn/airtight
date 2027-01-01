@@ -51,7 +51,7 @@ for (let deal = +first!; deal < +first! + +deals!; deal++) {
         const slots = new Set<number>();
         for (let i = 0, n = engine.legalActions(state, legal); i < n; i++)
           if (actionKind(legal[i]!) === ActionKind.Buy) slots.add(actionSlot(legal[i]!));
-        turns.push({ round: view.round, order: (seat - view.startSeat + players) % players, position: position(seat),
+        turns.push({ round: view.round, order: view.order.indexOf(seat), position: position(seat),
           coins: view.players[seat]!.coins, shelf: view.shelf.filter(Boolean).length, buyable: slots.size });
         fresh = false;
       }
@@ -61,7 +61,7 @@ for (let deal = +first!; deal < +first! + +deals!; deal++) {
         const slot = actionSlot(action);
         const on = view.tags.map((t) => t![slot]!);
         const { module, age } = view.shelf[slot]!;
-        buys.push({ position: position(seat), order: (seat - view.startSeat + players) % players, own: on[seat],
+        buys.push({ position: position(seat), order: view.order.indexOf(seat), own: on[seat],
           top: Math.max(...on.filter((_, s) => s !== seat)), age, type: engine.config.modules[module]!.type });
       }
       if (actionKind(action) === ActionKind.Tube && view.players[seat]!.freeTubes === 0) tubesBought[seat]!++;
