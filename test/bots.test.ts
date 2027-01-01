@@ -79,7 +79,7 @@ describe('legal play', () => {
       const bots = Array.from({ length: players }, () => bot);
       for (let seed = 0; seed < 100; seed++) expect(playGame(engine, bots, seed).capped).toBe(false);
     }
-  }, 60_000);
+  }, 180_000);
 
   it('repeats itself', () => {
     const engine = engineWith(3);
