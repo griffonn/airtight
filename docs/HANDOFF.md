@@ -41,6 +41,9 @@ Why: today the later seats lose with 4 players (`fairness/seats.md`). In a test 
 | 3 | 33 / 27 / 40 | 30 / 36 / 34 |
 | 2 | 53 / 47 | 50 / 50 |
 
+The cause, found with the greedy bot (1,200 to 2,500 games per test): going early in the last two rounds, above all the
+last, is worth a lot, and the game's length hands those turns to the same seats. See `fairness/seats.md`.
+
 Games get longer (4 players: 10.1 rounds from 9.4), players scavenge more (3.1 times each from 2.4) and finish closer
 together. **Watch for stalling:** people might skip buying to go first, more than the bots do.
 
@@ -68,7 +71,6 @@ To build it:
 
 **Finish the rules**
 - Build the new turn order and measure again (above).
-- Find out why only 4 players were unfair. An investigation was running when this was written.
 - Small point changes to the outlying rooms.
 - Play with people: fun, clarity, game length, stalling, whether secret tagging every round drags.
 

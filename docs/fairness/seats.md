@@ -48,3 +48,21 @@ Points lost per place later in the order, by round (4 players):
     8 0.39 ± 0.23
     9 2.95 ± 1.79
     10 1.33 ± 0.2
+
+## Cause
+
+Greedy bot only, 1,200 to 2,500 games per test; score is points above the table's average.
+
+Going early in the last two rounds, above all the last, is worth a lot, and today's game length gives those turns to the
+same seats: 81% of 4-player games end in round 9, so the first seat starts the last round. The last player there finds
+0.85 rooms on average and scavenges 52% of the time.
+
+- Start player of the last round drawn at random: 1st to 4th to act finish at +1.5, +0.8, −0.3, −2.0.
+- Start drawn at random from round 8 on: seats even (−0.1, +0.1, −0.2, +0.1; today +1.6, +1.0, −1.7, −0.9).
+- With 8, 9 or 10 cards per player the best seat moves with the ending (2nd, 4th, 1st).
+- Gap between first and last to act in the last round: 2 players 0.6, 3 players 2.3, 4 players 3.5.
+- Five rooms forced onto the shelf in the last round: gap 2.0; two or three: about 4. Few rooms make it worse, but the
+  order matters even with a full shelf.
+- The order in rounds 1, 4, 6 and 7 matters little.
+
+Not tested: coins, contracts, demand, tags, bounty.
