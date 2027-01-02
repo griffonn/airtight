@@ -23,4 +23,4 @@ The cards as pictures: `docs/neighbours/cards-*.png` (drawn before the last chan
 
 Measured with `node bench/deck.ts src/deck/station/index.ts --bot search`. Aims: 65 to 75% of the rooms airtight, every
 type within 1.5 points of the average room, and no contract that almost everyone completes. The last results are in
-`docs/fairness/room-points.md`. Since a bought tube takes the action, 60 to 61% are airtight; the owner accepts that.
+`docs/fairness/room-points.md`. Since a bought corridor takes the action, 60 to 61% are airtight; the owner accepts that.

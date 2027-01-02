@@ -64,7 +64,7 @@ export function previewText(
   preview.coins.forEach((c, seat) => {
     if (seat !== actor && c) head.push(`${escapeHtml(setup.seats[seat]!.name)} ${signed(c)}`);
   });
-  if (usesFreeTube) head.push('uses a free tube');
+  if (usesFreeTube) head.push('uses a free corridor');
   if (preview.usesAction) head.push('uses your action');
 
   const parts = SCORE_PARTS.filter(([key]) => preview.score[key]).map(([key, label]) => `${label} ${signed(preview.score[key])}`);
@@ -76,7 +76,7 @@ export function previewText(
     if (def) lines.push(`<span class="good">✔ Seals ${escapeHtml(def.name)}</span>: ${sealIcon(def.type, { hidden: true })} ${sealBonus(def.type, config, def, p.look.exhaust.length)}`);
   }
   const extra: string[] = [];
-  if (preview.freeTubes > 0) extra.push(`+${preview.freeTubes} free tube`);
+  if (preview.freeTubes > 0) extra.push(`+${preview.freeTubes} free corridor`);
   if (preview.extraActions > 0) extra.push(`+${preview.extraActions} extra action`);
   if (extra.length) lines.push(`<span class="good">${extra.join(', ')}</span>`);
   if (blockedNow > 0) {

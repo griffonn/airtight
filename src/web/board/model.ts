@@ -54,7 +54,7 @@ export const moduleOf = (p: Placed, modules: readonly ModuleDef[]) => (p.piece.k
 
 const metNeighbours = (s: Station, i: number) => s.hatches[i]!.filter((h) => h.state === 'met').map((h) => h.other);
 
-/** Pieces reached by hatches, directly or through tubes and the hub. */
+/** Pieces reached by hatches, directly or through corridors and the hub. */
 export function linkedTo(s: Station, pieces: readonly Placed[], from: number): Set<number> {
   const found = new Set<number>(metNeighbours(s, from));
   for (const i of found) {

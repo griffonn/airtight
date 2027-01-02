@@ -54,7 +54,7 @@ export const mountPlay: Mount = (el, ui) => {
     if (s.waiting !== 'turn') return s.waiting === 'over' ? 'the game is over' : 'on your turn';
     const me = s.view.players[s.actor]!;
     if (me.freeTubes === 0) {
-      if (s.view.tubeBought) return 'one tube bought this turn';
+      if (s.view.tubeBought) return 'one corridor bought this turn';
       if (me.coins < s.config.tubeCost) return `needs ${s.config.tubeCost} coins`;
       if (s.config.tubeTakesAction && s.view.actionsLeft === 0) return 'Action already used this turn';
     }
@@ -92,11 +92,11 @@ export const mountPlay: Mount = (el, ui) => {
     }
     if (view.actionsLeft > 0) {
       return view.mayEndTurn
-        ? 'Extra action: build, buy a tube or scavenge, or just end your turn.'
-        : `Do one: build a room (${touch() ? 'tap' : 'click'} it below), buy a tube, or scavenge for coins.`;
+        ? 'Extra action: build, buy a corridor or scavenge, or just end your turn.'
+        : `Do one: build a room (${touch() ? 'tap' : 'click'} it below), buy a corridor, or scavenge for coins.`;
     }
     const tubes = ([0, 1, 2] as const).some((shape) => !tubeBlocked(s, shape));
-    return tubes ? 'Place a tube if you like, then end your turn.' : 'Done. End your turn, or undo.';
+    return tubes ? 'Place a corridor if you like, then end your turn.' : 'Done. End your turn, or undo.';
   }
 
   function banner(s: Snapshot): string {
@@ -190,13 +190,13 @@ export const mountPlay: Mount = (el, ui) => {
     const blocked = ([0, 1, 2] as const).map((shape) => tubeBlocked(s, shape));
     // One reason for all three is said once, in the heading.
     const shared = blocked[0] && blocked.every((b) => b === blocked[0]) ? blocked[0] : '';
-    return `<div class="play-card play-tube-card"><div class="play-tube-head dim">Tubes: ${shared || cost}${me.freeTubes > 0 ? ` (${me.freeTubes} left)` : ''}</div>
+    return `<div class="play-card play-tube-card"><div class="play-tube-head dim">Corridors: ${shared || cost}${me.freeTubes > 0 ? ` (${me.freeTubes} left)` : ''}</div>
       <div class="play-tubes">${([0, 1, 2] as const).map((shape) => {
         const isHeld = held?.kind === 'tube' && held.shape === shape;
         return `<button data-tube="${shape}" class="${isHeld ? 'held' : ''}" ${blocked[shape] && !isHeld ? 'disabled' : ''}
           title="${TUBE_NAMES[shape]}: ${blocked[shape] || cost}">
           ${pieceImage(pictureKey({ kind: 'tube', def: shape, orientation: 0 }, s.config.modules), oriented(TUBES[shape]!, 0), TUBE_CELL)}
-          <span>${TUBE_NAMES[shape]!.replace(' tube', '')} <kbd>${6 + shape}</kbd></span></button>`;
+          <span>${TUBE_NAMES[shape]!.replace(' corridor', '')} <kbd>${6 + shape}</kbd></span></button>`;
       }).join('')}</div></div>`;
   }
 
@@ -221,7 +221,7 @@ export const mountPlay: Mount = (el, ui) => {
       <div class="play-row">
         <button data-do="scavenge" ${mayScavenge ? '' : 'disabled title="Action already used"'}>Scavenge +${s.config.scavengeCoins} <kbd>S</kbd></button>
         <button data-do="end" class="${mayEnd && !mayScavenge ? 'primary' : ''}" ${
-          mayEnd ? '' : 'disabled title="Build, buy a tube or scavenge first"'}>End turn <kbd>E</kbd></button>
+          mayEnd ? '' : 'disabled title="Build, buy a corridor or scavenge first"'}>End turn <kbd>E</kbd></button>
         <button data-do="undo" ${s.canUndo ? '' : 'disabled'}>Undo <kbd>U</kbd></button>
       </div></div>`;
   }

@@ -48,7 +48,7 @@ const KEY_HTML = `
   <div><i class="swatch airtight"></i> ✔ airtight room</div>
   <div><i class="swatch spot"></i> where the held piece fits</div>
   <div><i class="swatch latest"></i> LATEST: what a rival placed on their last building turn</div>
-  <div>On a room: top left its points, top right its type. In the middle, points for each other room of the types shown that is linked (two rooms with an arrow: by hatches, also via tubes and the hub) or shares a wall (two blocks).</div>
+  <div>On a room: top left its points, top right its type. In the middle, points for each other room of the types shown that is linked (two rooms with an arrow: by hatches, also via corridors and the hub) or shares a wall (two blocks).</div>
   <div>Types: ${TYPE_NAMES.map((_, t) => typeLabel(t)).join(' ')}</div>
   <div class="dim">+ and − buttons, wheel or pinch: zoom. Drag: pan. Holding a piece: R or right click rotates, F flips, Esc puts it down.</div>`;
 
@@ -361,9 +361,9 @@ export const mountBoard: Mount = (el, ui) => {
       const price = ui.game.price(h.held.slot, seat);
       if (price && !price.affordable) return `You cannot afford it: it costs ${price.net}, you have ${me.coins}.`;
     } else if (me.freeTubes === 0) {
-      if (snap.view.tubeBought) return 'Only one tube can be bought per turn, and you have no free tube.';
-      if (me.coins < snap.config.tubeCost) return `A tube costs ${snap.config.tubeCost} coins; you have ${me.coins}.`;
-      if (snap.config.tubeTakesAction && snap.view.actionsLeft === 0) return 'You have used your action this turn, so you cannot buy a tube now.';
+      if (snap.view.tubeBought) return 'Only one corridor can be bought per turn, and you have no free corridor.';
+      if (me.coins < snap.config.tubeCost) return `A corridor costs ${snap.config.tubeCost} coins; you have ${me.coins}.`;
+      if (snap.config.tubeTakesAction && snap.view.actionsLeft === 0) return 'You have used your action this turn, so you cannot buy a corridor now.';
     }
     return 'It fits nowhere in your station, however you turn it: no hatch can meet one without overlapping or breaking the exhaust rule.';
   }
@@ -372,7 +372,7 @@ export const mountBoard: Mount = (el, ui) => {
     const who = seat === snap.actor ? seat : snap.actor;
     if (who < 0) return '';
     if (h.held.kind === 'tube') {
-      return (snap.view.players[who]!.freeTubes > 0 ? 'Uses a free tube.' : `Costs ${snap.config.tubeCost} coins${snap.config.tubeTakesAction ? ' and your action' : ''}.`);
+      return (snap.view.players[who]!.freeTubes > 0 ? 'Uses a free corridor.' : `Costs ${snap.config.tubeCost} coins${snap.config.tubeTakesAction ? ' and your action' : ''}.`);
     }
     const p = ui.game.price(h.held.slot, who);
     if (!p) return '';

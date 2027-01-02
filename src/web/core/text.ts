@@ -4,13 +4,14 @@ import type { Config, Icons, ModuleDef } from '../../engine/types.ts';
 export const TYPE_NAMES = ['Quarters', 'Garden', 'Tank', 'Engine', 'Reactor'] as const;
 export const TYPE_COLOURS = ['#738ce8', '#43bd78', '#b0f0e2', '#e4622c', '#dcc0f6'] as const; // design/marks/palette.json
 export const SEAT_COLOURS = ['#4fc3f7', '#ffb74d', '#aed581', '#f48fb1'] as const;
-export const TUBE_NAMES = ['Crossing', 'Long tube', 'Elbow'] as const;
+/** The code says tube; players read corridor. */
+export const TUBE_NAMES = ['Crossing', 'Long corridor', 'Elbow'] as const;
 
 export function sealBonus(type: number, config: Config, def?: ModuleDef, exhaustCellCount = 0): string {
   return [
     'at game end, 2 points per room on the way to the hub (max 6)',
     `a tomato now and one more each round, up to ${def ? def.hatches.length + 1 : 'hatches + 1'}`,
-    '1 free tube',
+    '1 free corridor',
     `${config.engineCoinsPerExhaustCell} coins per exhaust cell${def ? ` (${config.engineCoinsPerExhaustCell * exhaustCellCount})` : ''}`,
     'one extra action',
   ][type]!;
@@ -21,7 +22,7 @@ export function sealShort(type: number, config: Config, def: ModuleDef, exhaustC
   return [
     '2 pts per room to the hub (max 6)',
     `tomatoes, 1 a round (max ${def.hatches.length + 1})`,
-    '1 free tube',
+    '1 free corridor',
     `+${config.engineCoinsPerExhaustCell * exhaustCellCount} coins`,
     'extra action',
   ][type]!;

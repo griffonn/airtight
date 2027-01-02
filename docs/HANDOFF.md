@@ -21,9 +21,9 @@ are well advanced. A playable browser UI exists**, with the room pictures and th
 - Each round every player secretly tags the 5 rooms on the shelf with prices 1 to 5 ("Stake"). Buying a room pays the
   highest rival tag to that rival and your own tag to the bank. Unsold rooms gather a bounty.
 - Turns go fewest rooms first; of equals, whoever played later in the previous round.
-- On a turn: buy and place a room, buy and place a tube (2 coins), or scavenge 5 coins. Free tubes take no action.
+- On a turn: buy and place a room, buy and place a corridor (2 coins), or scavenge 5 coins. Free corridors take no action.
 - A room with all hatches connected is sealed and pays a bonus by type: quarters (points for the distance to the hub),
-  garden (tomatoes), tank (a free tube), engine (coins), reactor (an extra action).
+  garden (tomatoes), tank (a free corridor), engine (coins), reactor (an extra action).
 - Points come from rooms, neighbour icons, contracts, demanded types, bonuses and coins.
 
 ## The browser UI
@@ -45,7 +45,7 @@ The controller and the choice of pictures are covered by `test/web/`. The screen
 screenshots, on a desktop and at phone size.
 
 Layout (`style.css` places the parts):
-- The shelf is one row under the station, with the tubes as three rows in its last place. On a phone the row scrolls
+- The shelf is one row under the station, with the corridors as three rows in its last place. On a phone the row scrolls
   sideways. Both are the owner's choice.
 - Left: the turn, the held piece or the news, and the buttons. Right: players, contracts, demand, log.
 - A shelf card is the room's picture (lying down if it is tall), name, airtight bonus and price. Type, points and
@@ -61,7 +61,8 @@ In `design/marks/` (`README.md` there lists the files and colours; `sheet.png` s
 texture per room type, and icons for the sealing bonuses, neighbour points, blocked hatch, bounty, demand and contracts.
 
 What the owner decided:
-- In the story a tube is a **corridor or passage**, not a pipe. Rules, code and UI texts still say "tube".
+- A connecting piece is a **corridor**, not a pipe. The rules and the UI say so; the code, older documents and the rest of
+  this one say "tube" for the same thing.
 - Type icons are flat solid SVG silhouettes; new icons must match that weight (no thin line drawings).
 - A hatch link is two rooms joined through an opening (not a chain); a shared wall is two separate rectangles.
 - Neighbour marks show their actual points (+2, −1), not a bare plus or minus. Other marks have no text.
@@ -72,7 +73,7 @@ How they were made: type icons are hand-written SVG; textures and most other ico
 about $0.92 was used). A Blender set and other attempts were dropped; they are in the branch history of the art pull
 request.
 
-Coins, tomatoes and tubes have no icon of their own: the UI uses the sealing-bonus drawings for them (not yet confirmed
+Coins, tomatoes and corridors have no icon of their own: the UI uses the sealing-bonus drawings for them (not yet confirmed
 by the owner). All contracts share one icon.
 
 Readability was judged from renders and by model reviewers only.
@@ -144,7 +145,6 @@ Candidates for another point: Salvaged Booster Block and Condemned Grain Silo (s
 - Play with people: fun, clarity, game length, stalling, whether secret tagging every round drags.
 
 **Make it a game** (order is a suggestion)
-- Call tubes corridors in the UI and rules texts (ask the owner first: only the story is decided).
 - Play the browser version and fix what feels wrong. Run it with `pnpm dev`; `pnpm build` writes static files to `dist/`.
 - Known gaps: the painted marks are small on large fitted stations (zoom in to read them); a held piece is drawn over the
   walls in front of it until it is placed; every turn needs End turn (kept so that Undo works); on a phone not all rooms

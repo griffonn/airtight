@@ -74,7 +74,7 @@ export const mountInfo: Mount = (el, ui) => {
         <span title="Coins">${coinMark()} <b>${player.coins}</b></span>
         <button class="score" data-act="breakdown" data-seat="${seat}" aria-expanded="${open.has(seat)}" title="Score if the game ended now"><b>${score.total}</b> points ${open.has(seat) ? '▾' : '▸'}</button>
         <span title="${rooms.airtight} of them airtight">${rooms.count} room${rooms.count === 1 ? '' : 's'} (${rooms.airtight} airtight)</span>
-        ${player.freeTubes ? `<span title="Free tubes">${tubeMark({ hidden: true })} ${player.freeTubes} free tube${player.freeTubes > 1 ? 's' : ''}</span>` : ''}
+        ${player.freeTubes ? `<span title="Free corridors">${tubeMark({ hidden: true })} ${player.freeTubes} free corridor${player.freeTubes > 1 ? 's' : ''}</span>` : ''}
         ${player.tomatoes ? `<span title="Tomatoes, 1 point each">${tomatoMark()} ${player.tomatoes}</span>` : ''}
       </div>
       ${open.has(seat) ? `<table class="breakdown"><caption class="dim">If the game ended now</caption>${SCORE_PARTS.map(([key, label]) =>

@@ -58,7 +58,7 @@ export function neighbourText(icons: Icons): string {
   const points = icons.points > 0 ? `+${icons.points}` : `−${-icons.points}`;
   const types = icons.types.map((t) => TYPE_NAMES[t]).join(' / ');
   return icons.by === 'link'
-    ? `${points} for each linked ${types} room (joined by hatches, directly or through tubes and the hub)`
+    ? `${points} for each linked ${types} room (joined by hatches, directly or through corridors and the hub)`
     : `${points} for each ${types} room that shares a wall (touching)`;
 }
 
@@ -83,7 +83,7 @@ export const contractMark = (options: MarkOptions = {}) => mark(contractUrl, 'Co
 /** The pictures of two sealing bonuses, also used where coins and tomatoes are counted. */
 export const coinMark = (options: MarkOptions = {}) => mark(url('seal-coins'), 'Coins', options);
 export const tomatoMark = (options: MarkOptions = {}) => mark(url('seal-tomato'), 'Tomatoes, 1 point each', options);
-export const tubeMark = (options: MarkOptions = {}) => mark(url('seal-corridor'), 'Tube', options);
+export const tubeMark = (options: MarkOptions = {}) => mark(url('seal-corridor'), 'Corridor', options);
 
 /** The mark for a row of the score table, beside the row's name; a gap of the same width where there is none. */
 export function scoreMark(part: string, options: MarkOptions = {}): string {
