@@ -1,15 +1,15 @@
 # Handoff: where the game stands (2027-01-01)
 
 Airtight is a digital-only board game for 2 to 4 players: build a space station out of rooms. **The rules and the engine
-are well advanced. A first playable browser UI exists** (2027-01-01), with plain visuals.
-2D art marks and pictures of all rooms from Blender are made, but not yet in the UI. No person has played it yet.
+are well advanced. A first playable browser UI exists** (2027-01-01), with
+the pictures of the rooms on the shelf and the board. No person has played it yet.
 
 ## Readiness
 
 | Part | State |
 |---|---|
 | Rules | Written (`rules/v1.md`) |
-| Rooms | 75, 15 of each of 5 types, with shapes, hatches, points and icons. Art: pictures in `design/rooms/`, not yet in the UI |
+| Rooms | 75, 15 of each of 5 types, with shapes, hatches, points and icons. Art: pictures in `design/rooms/`, shown on the shelf and board |
 | Rules engine | Works, in TypeScript. Not compiled to WASM |
 | Computer players | Greedy and search (MCTS) bots, built for balance testing |
 | Balance | Measured by bots only; under the new tube rule (`fairness/tube-action.md`) |
@@ -36,6 +36,7 @@ saved game is in `localStorage`. `pnpm dev` runs it; `pnpm build` writes static 
 | Part of `src/web/` | Does |
 |---|---|
 | `core/` | the contract (`types.ts`), the game controller (`game.ts`), bots, save, shared geometry and texts |
+| `art/` | the room pictures: which one each piece gets (`choose.ts`), loading and putting a station together (`pictures.ts`) |
 | `board/` | the station: placing, previews, zoom, marks on what a rival placed on their last building turn |
 | `play/` | shelf, price tags, turn actions, pass-the-device screen |
 | `info/` | setup, players, contracts, log, rules screen, end scores |
@@ -63,7 +64,7 @@ request.
 
 Readability was judged from renders and by model reviewers only.
 
-## Rooms (art): made in Blender, not yet in the UI
+## Rooms (art): made in Blender, on the shelf and board
 
 `design/rooms/` has 379 pictures: all 75 rooms in every orientation, plus the hub and the corridors. The same picture is
 for the shelf and the board. `sheets/` there shows all rooms by type, and three stations put together from them. Its
@@ -137,9 +138,10 @@ Candidates for another point: Salvaged Booster Block and Condemned Grain Silo (s
 - Known gaps: labels are tiny on large fitted stations (zoom in to read them); the phone layout is
   one long page; every turn needs End turn (kept so that Undo works).
 - Hard bot: in the browser it gets 1.5 s per move and 2 s for tags, less than in balance tests.
-- Show the room pictures on the shelf and board (`design/rooms/README.md`, "Using them on the board"). Walls rise over the
-  cells behind them, so drawing whole pictures in order is not always right: compare depth per pixel, as `compose.py`
-  does. Use the `-fit` picture where a neighbour needs the cells that a relaxed room bulges into.
+- Room pictures are in: a shelf card is the room's picture (lying down if it is tall), name, bonus and price. Yellow bars
+  mark the hatches, because doors in front and side walls are hard to see. Type, points and neighbour marks are only in
+  the picture and its tooltip. Known limits: a held piece is drawn over the walls in front of it until it is placed; on a
+  large fitted station the painted marks get small.
 - Animations: rooms docking, coins paid, sealing bonuses, tomatoes growing, end scoring.
 - Sound and tutorial (a short rules screen and save/resume exist).
 

@@ -1,17 +1,20 @@
 /** The left column: what to do now, the shelf, price tags, turn actions and the handoff screen. */
 import './play.css';
 import { actionKind, actionOrientation, actionSlot, END_TURN, SCAVENGE } from '../../engine/actions.ts';
-import { ActionKind, type TubeShape } from '../../engine/types.ts';
+import { ActionKind, type ModuleDef, type TubeShape } from '../../engine/types.ts';
 import { TUBES } from '../../engine/pieces.ts';
+import { pictureKey } from '../art/choose.ts';
 import { canonical, oriented, type Oriented } from '../core/geometry.ts';
-import { escapeHtml, iconsText, SEAT_COLOURS, sealBonus, sealShort, TUBE_NAMES, TYPE_COLOURS, TYPE_NAMES } from '../core/text.ts';
+import { escapeHtml, iconsText, SEAT_COLOURS, sealBonus, sealShort, TUBE_NAMES, TYPE_NAMES } from '../core/text.ts';
 import type { Held, Snapshot } from '../core/types.ts';
 import type { Mount } from '../core/ui.ts';
-import { shapeSvg } from './shapes.ts';
+import { pieceImage } from './picture.ts';
 import { emptyTagging, pick, setTag, tagsOf, undoPick, type Tagging } from './tagging.ts';
 
 const SLOTS = [0, 1, 2, 3, 4];
-const TUBE_COLOUR = '#7d8aa3';
+/** The most pixels a cell takes on the shelf. */
+const ROOM_CELL = 46;
+const TUBE_CELL = 24;
 
 export const mountPlay: Mount = (el, ui) => {
   const { game, selection } = ui;
@@ -145,7 +148,9 @@ export const mountPlay: Mount = (el, ui) => {
       return `<div class="play-card empty">${key} <span class="dim">Empty slot${tags ? ' (tag does nothing)' : ''}</span>${picker}</div>`;
     }
     const def = s.config.modules[item.module]!;
-    const look = oriented(def, 0);
+    const { look, orientation } = shown(def);
+    // The picture shows all this; here for the tooltip and for screen readers.
+    const facts = [TYPE_NAMES[def.type], `${def.points} points`, iconsText(def.icons), `${def.hatches.length} hatches (yellow bars)`].filter(Boolean).join(', ');
     const held = selection.get().held;
     const isHeld = held?.kind === 'module' && held.slot === slot;
     const turn = s.waiting === 'turn';
@@ -159,23 +164,21 @@ export const mountPlay: Mount = (el, ui) => {
       ? `<div class="play-status bad">${blocked}</div>` : '';
     return `<div class="play-card ${isHeld ? 'held' : ''} ${clickable ? 'clickable' : ''} ${turn && blocked && !isHeld ? 'blocked' : ''}" data-card="${slot}"${
       clickable ? ' role="button" tabindex="0"' : ''}>
-      <div class="play-head">${key}<b class="play-name">${escapeHtml(def.name)}</b>
-        <span class="play-type"><i style="background:${TYPE_COLOURS[def.type]}"></i>${TYPE_NAMES[def.type]} · <b>${def.points} pts</b></span></div>
-      <div class="play-body" title="${def.cells.length} cells, ${def.hatches.length} hatches (white bars). Airtight bonus: ${sealBonus(def.type, s.config, def, look.exhaust.length)}">
-        <div class="play-shape">${shapeSvg(look, TYPE_COLOURS[def.type]!, shapeCell(look))}</div>
-        <div class="play-facts">
-          ${def.icons ? `<div>${iconsText(def.icons)}</div>` : ''}
-          <div class="dim">Airtight: ${sealShort(def.type, s.config, def, look.exhaust.length)}</div>
-          ${item.age && !priced && s.waiting !== 'over' ? `<div class="good">+${bounty} bounty for the buyer</div>` : ''}
-        </div>
-      </div>
+      <div class="play-head">${key}<b class="play-name">${escapeHtml(def.name)}</b></div>
+      <div class="play-picture" role="img" aria-label="${facts}" title="${facts}">${
+        pieceImage(pictureKey({ kind: 'module', def: item.module, orientation }, s.config.modules), look, ROOM_CELL)}</div>
+      <div class="play-seal dim" title="Airtight bonus: ${sealBonus(def.type, s.config, def, look.exhaust.length)}">Airtight: ${
+        sealShort(def.type, s.config, def, look.exhaust.length)}</div>
+      ${item.age && !priced && s.waiting !== 'over' ? `<div class="good">+${bounty} bounty for the buyer</div>` : ''}
       ${priced}${picker}${noSpot}
     </div>`;
   }
 
-  /** Cell size that keeps a card's drawing no taller than its text. */
-  const shapeCell = (look: Oriented) =>
-    Math.min(11, Math.floor(34 / new Set([...look.cells, ...look.exhaust].map(([, y]) => y)).size));
+  /** A room as the shelf shows it: lying down if it is taller than wide, which fits a card better. */
+  function shown(def: ModuleDef): { look: Oriented; orientation: number } {
+    const orientation = oriented(def, 0).height > oriented(def, 0).width ? canonical(def, 1) : 0;
+    return { look: oriented(def, orientation), orientation };
+  }
 
   function tubes(s: Snapshot): string {
     const me = s.view.players[s.actor]!;
@@ -184,14 +187,14 @@ export const mountPlay: Mount = (el, ui) => {
     const blocked = ([0, 1, 2] as const).map((shape) => tubeBlocked(s, shape));
     // One reason for all three is said once, in the heading.
     const shared = blocked[0] && blocked.every((b) => b === blocked[0]) ? blocked[0] : '';
-    return `<div class="play-tube-head dim">Tubes: ${shared || cost}${me.freeTubes > 0 ? ` (${me.freeTubes} left)` : ''}</div>
+    return `<div class="play-card play-tube-card"><div class="play-tube-head dim">Tubes: ${shared || cost}${me.freeTubes > 0 ? ` (${me.freeTubes} left)` : ''}</div>
       <div class="play-tubes">${([0, 1, 2] as const).map((shape) => {
         const isHeld = held?.kind === 'tube' && held.shape === shape;
         return `<button data-tube="${shape}" class="${isHeld ? 'held' : ''}" ${blocked[shape] && !isHeld ? 'disabled' : ''}
           title="${TUBE_NAMES[shape]}: ${blocked[shape] || cost}">
-          ${shapeSvg(oriented(TUBES[shape]!, 0), TUBE_COLOUR, 8)}
+          ${pieceImage(pictureKey({ kind: 'tube', def: shape, orientation: 0 }, s.config.modules), oriented(TUBES[shape]!, 0), TUBE_CELL)}
           <span>${TUBE_NAMES[shape]!.replace(' tube', '')} <kbd>${6 + shape}</kbd></span></button>`;
-      }).join('')}</div>`;
+      }).join('')}</div></div>`;
   }
 
   function actions(s: Snapshot): string {
@@ -212,7 +215,6 @@ export const mountPlay: Mount = (el, ui) => {
     const mayEnd = s.legal.includes(END_TURN);
     return `<div class="play-bar">
       <div class="play-coins">You have <b>${me.coins}</b> coins</div>
-      ${tubes(s)}
       <div class="play-row">
         <button data-do="scavenge" ${mayScavenge ? '' : 'disabled title="Action already used"'}>Scavenge +${s.config.scavengeCoins} <kbd>S</kbd></button>
         <button data-do="end" class="${mayEnd && !mayScavenge ? 'primary' : ''}" ${
@@ -252,7 +254,7 @@ export const mountPlay: Mount = (el, ui) => {
       : '';
     const scrolled = el.querySelector('.play-shelf')?.scrollTop ?? 0;
     el.innerHTML = `${banner(s)}
-      <div class="play-shelf">${SLOTS.map((slot) => card(s, slot, tags)).join('')}</div>
+      <div class="play-shelf">${SLOTS.map((slot) => card(s, slot, tags)).join('')}${s.waiting === 'turn' ? tubes(s) : ''}</div>
       ${actions(s)}`;
     el.querySelector('.play-shelf')!.scrollTop = scrolled;
     if (focus) el.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });

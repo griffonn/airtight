@@ -11,35 +11,37 @@
 .play-order li.now { border-color: var(--accent); border-width: 2px; }
 .play-order li.done { opacity: .45; }
 .play-now { margin: 5px 0; padding: 4px 8px; border-left: 3px solid var(--accent); background: var(--panel); font-weight: 600; font-size: 13px; }
-.play-shelf { display: flex; flex-direction: column; gap: 4px; flex: 1 1 0; min-height: 0; overflow: auto; }
-.play-card { flex: none; background: var(--panel); border: 2px solid var(--line); border-radius: 8px; padding: 3px 7px; font-size: 12px; }
+/* Five rooms and the tubes. Rows share the height; on a short screen the shelf scrolls. */
+.play-shelf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(184px, 1fr); gap: 4px; flex: 1 1 0; min-height: 0; overflow: auto; }
+.play-card { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border: 2px solid var(--line); border-radius: 8px; padding: 3px 7px; font-size: 12px; }
 .play-card.empty { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-style: dashed; }
 .play-card.clickable { cursor: pointer; }
 .play-card.clickable:hover { border-color: var(--dim); }
 .play-card.held, .play-card.held:hover { border-color: var(--accent); background: #2a3350; }
-.play-card.blocked .play-body, .play-card.blocked .play-head { opacity: .6; }
+.play-card.blocked .play-picture, .play-card.blocked .play-head { opacity: .6; }
 .play-head { display: flex; align-items: center; gap: 6px; }
-.play-name { flex: 1; font-size: 13px; }
-.play-type { white-space: nowrap; }
-.play-type i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; }
-.play-body { display: flex; gap: 8px; align-items: center; line-height: 1.25; }
-.play-shape { flex: none; width: 72px; display: flex; justify-content: center; }
-.play-price { display: flex; justify-content: space-between; gap: 6px; align-items: flex-start; border-top: 1px solid var(--line); margin-top: 2px; padding-top: 2px; }
+.play-name { flex: 1; font-size: 13px; line-height: 1.15; }
+.play-picture { flex: 1 1 0; min-height: 64px; display: flex; align-items: center; justify-content: center; margin: 3px 0; }
+.piece-image { display: block; width: 100%; height: 100%; }
+.piece-image rect { fill: var(--accent); stroke: #000; stroke-width: 2; }
+.play-seal { line-height: 1.2; }
+.play-price { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; align-items: flex-start; border-top: 1px solid var(--line); margin-top: 2px; padding-top: 2px; }
 .play-chips { display: flex; gap: 2px; flex: none; }
 .play-chip { min-width: 17px; text-align: center; border-radius: 3px; border-bottom: 3px solid var(--seat); font-weight: 700; }
 .play-chip.top { outline: 1px solid var(--seat); background: var(--line); }
 .play-status { font-weight: 600; }
-.play-tags { display: flex; gap: 4px; margin-top: 2px; flex: 1; }
-.play-tags button { flex: 1; padding: 1px 0; min-width: 32px; }
+.play-tags { display: flex; gap: 3px; margin-top: 2px; }
+.play-tags button { flex: 1; padding: 1px 0; min-width: 0; }
 .play-tags button.chosen { background: var(--accent); border-color: var(--accent); color: #1a1400; font-weight: 700; }
 .play-tags button.auto { border: 2px dashed var(--accent); font-weight: 700; }
 .play-bar { flex: none; background: var(--bg); border-top: 1px solid var(--line); padding-top: 5px; margin-top: 5px; }
 .play-bar p { margin: 0 0 5px; font-size: 12px; }
 .play-row { display: flex; gap: 6px; flex-wrap: wrap; }
-.play-coins { float: right; }
+.play-coins { margin-bottom: 4px; }
 .play-tube-head { font-size: 12px; }
-.play-tubes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 2px 0 5px; clear: both; }
-.play-tubes button { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; padding: 3px 2px; min-height: 34px; }
+.play-tubes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 4px; flex: 1; }
+.play-tubes button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; padding: 3px 2px; min-width: 0; }
+.play-tubes .piece-image { flex: 0 1 72px; min-height: 0; }
 .play-tubes button.held { border: 2px solid var(--accent); }
 #play kbd { font: 10px ui-monospace, monospace; border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; opacity: .6; }
 .play-handoff { position: fixed; inset: 0; z-index: 1000; background: var(--bg); display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; text-align: center; padding: 16px; }

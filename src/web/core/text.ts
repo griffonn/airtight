@@ -2,7 +2,7 @@
 import type { Config, Icons, ModuleDef } from '../../engine/types.ts';
 
 export const TYPE_NAMES = ['Quarters', 'Garden', 'Tank', 'Engine', 'Reactor'] as const;
-export const TYPE_COLOURS = ['#5b8fd9', '#55ab63', '#d09a38', '#d65f4c', '#9a6fcb'] as const;
+export const TYPE_COLOURS = ['#738ce8', '#43bd78', '#b0f0e2', '#e4622c', '#dcc0f6'] as const; // design/marks/palette.json
 export const SEAT_COLOURS = ['#4fc3f7', '#ffb74d', '#aed581', '#f48fb1'] as const;
 export const TUBE_NAMES = ['Crossing', 'Long tube', 'Elbow'] as const;
 

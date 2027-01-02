@@ -1,5 +1,7 @@
 /** SVG markup for pieces. World units: one cell is CELL wide. */
 import type { ModuleDef } from '../../engine/types.ts';
+import { PICTURE_CELL, pictureOf } from '../art/choose.ts';
+import { pictureUrl } from '../art/pictures.ts';
 import type { Cell, Oriented, Placed } from '../core/geometry.ts';
 import { escapeHtml, TYPE_COLOURS, TYPE_NAMES } from '../core/text.ts';
 import { cellKey, type HatchInfo } from './model.ts';
@@ -127,11 +129,33 @@ export interface PieceOptions {
   readonly hatches: readonly Pick<HatchInfo, 'x' | 'y' | 'side' | 'state'>[];
   readonly tomatoes?: number;
   readonly airtight?: boolean;
+  /** The room's picture is shown, so only what it lacks is drawn. */
+  readonly pictured?: boolean;
 }
 
-export function pieceSvg(p: Placed, { def, hatches, tomatoes = 0, airtight = false }: PieceOptions): string {
+/** One picture, for a piece that is not part of the station. */
+export function pictureSvg(key: string, x: number, y: number): string {
+  const p = pictureOf(key)!;
+  const s = CELL / PICTURE_CELL;
+  return `<image href="${pictureUrl(key)}" x="${x * CELL - p.originX * s}" y="${y * CELL - p.originY * s}" width="${p.width * s}" height="${p.height * s}"/>`;
+}
+
+/** Sealed mark, with the tomatoes of a garden; at the front of the room, clear of its painted marks. */
+function sealedSvg(cells: readonly Cell[], tomatoes: string): string {
+  const bottom = Math.max(...cells.map(([, y]) => y));
+  const row = cells.filter(([, y]) => y === bottom).sort((a, b) => a[0] - b[0]);
+  const [x, y] = row[row.length >> 1]!;
+  const width = tomatoes ? 56 : 18;
+  const cx = (x + 0.5) * CELL, cy = (y + 1) * CELL - 13;
+  return `<g class="lock"><rect x="${cx - width / 2}" y="${cy - 8}" width="${width}" height="16" rx="8"/>${
+    text(cx, cy + 3.5, 'lock-mark', tomatoes ? `✔ ${tomatoes}` : '✔')}</g>`;
+}
+
+export function pieceSvg(p: Placed, { def, hatches, tomatoes = 0, airtight = false, pictured = false }: PieceOptions): string {
   const cells = placedCells(p);
   const { kind } = p.piece;
+  const grown = def?.type === 1 && airtight ? `🍅${tomatoes}/${def.hatches.length + 1}` : '';
+  if (pictured) return `<g>${hatches.map(hatchSvg).join('')}${airtight ? sealedSvg(cells, grown) : ''}</g>`;
   const fill = def ? `style="fill:${TYPE_COLOURS[def.type]}"` : '';
   let svg = cellsSvg(cells, `cell ${kind}`, fill);
   if (kind === 'tube') {
@@ -145,7 +169,6 @@ export function pieceSvg(p: Placed, { def, hatches, tomatoes = 0, airtight = fal
   if (airtight) svg += `<path class="airtight" d="${outline(cells)}" clip-path="none"/>`;
   svg += hatches.map(hatchSvg).join('');
   if (def) {
-    const grown = def.type === 1 && airtight ? `🍅 ${tomatoes}/${def.hatches.length + 1}` : '';
     svg += roomLabel(def, cells, grown);
     if (airtight) {
       const [x, y] = cells[0]!;

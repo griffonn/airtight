@@ -4,12 +4,14 @@ import { actionKind, actionOrientation, actionSlot, actionX, actionY } from '../
 import { TUBES } from '../../engine/pieces.ts';
 import { ActionKind, type Action, type Shape } from '../../engine/types.ts';
 import { newsStart } from '../core/news.ts';
+import { chooseKeys, pictureKey, pictureOf, PICTURE_CELL } from '../art/choose.ts';
+import { compose, isLoaded, load, type Composed } from '../art/pictures.ts';
 import { canonical, layout, originOf, oriented, type Layout, type Oriented, type Placed } from '../core/geometry.ts';
 import { escapeHtml, SEAT_COLOURS, TUBE_NAMES, TYPE_COLOURS, TYPE_NAMES } from '../core/text.ts';
 import type { Held, Snapshot } from '../core/types.ts';
 import type { Mount } from '../core/ui.ts';
 import { pieceDetails, previewText } from './details.ts';
-import { CELL, cellsSvg, hatchSvg, latestSvg, pieceSvg, placedCells, thumbnail } from './draw.ts';
+import { CELL, cellsSvg, hatchSvg, latestSvg, outline, pictureSvg, pieceSvg, placedCells, thumbnail } from './draw.ts';
 import { analyse, cellKey, moduleOf, type Station } from './model.ts';
 
 interface Spot {
@@ -45,7 +47,8 @@ const KEY_HTML = `
   <div><i class="swatch airtight"></i> ✔ airtight room</div>
   <div><i class="swatch spot"></i> where the held piece fits</div>
   <div><i class="swatch latest"></i> LATEST: what a rival placed on their last building turn</div>
-  <div>Room: name, type · printed points, icons: +points for each other ${TYPE_NAMES.map((n, t) => `<b class="chip-html" style="background:${TYPE_COLOURS[t]}">${n[0]}</b> ${n}`).join(' ')} that is linked (hatches, also via tubes and hub) or touching (L / T on narrow rooms).</div>
+  <div>On a room: top left its points, top right its type. In the middle, points for each other room of the types shown that is linked (two rooms with an arrow: by hatches, also via tubes and the hub) or shares a wall (two blocks).</div>
+  <div>Types: ${TYPE_NAMES.map((n, t) => `<b class="chip-html" style="background:${TYPE_COLOURS[t]}">${n[0]}</b> ${n}`).join(' ')}</div>
   <div class="dim">+ and − buttons, wheel or pinch: zoom. Drag: pan. Holding a piece: R or right click rotates, F flips, Esc puts it down.</div>`;
 
 export const mountBoard: Mount = (el, ui) => {
@@ -53,9 +56,13 @@ export const mountBoard: Mount = (el, ui) => {
     <div class="board">
       <div class="board-bar"></div>
       <div class="board-view">
-        <svg>
+        <svg class="under" aria-hidden="true">
           <defs><pattern id="board-hatching" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <line x1="0" y1="0" x2="0" y2="8" stroke="#9fb0c8" stroke-width="2"/></pattern></defs>
+          <g class="world"></g>
+        </svg>
+        <canvas aria-hidden="true"></canvas>
+        <svg class="over">
           <g class="world"><g class="spots"></g><g class="pieces"></g><g class="ghost"></g></g>
         </svg>
         <div class="board-info" hidden></div>
@@ -67,8 +74,11 @@ export const mountBoard: Mount = (el, ui) => {
   const root = $('.board');
   const bar = $('.board-bar');
   const viewBox = $('.board-view');
-  const svg = $<SVGSVGElement>('svg');
-  const world = $<SVGGElement>('.world');
+  /** From back to front: exhaust cells, the pictures of the pieces, and everything drawn over them. */
+  const under = $<SVGGElement>('.under .world');
+  const canvas = $<HTMLCanvasElement>('canvas');
+  const svg = $<SVGSVGElement>('.over');
+  const world = $<SVGGElement>('.over .world');
   const spotsLayer = $<SVGGElement>('.spots');
   const piecesLayer = $<SVGGElement>('.pieces');
   const ghostLayer = $<SVGGElement>('.ghost');
@@ -96,7 +106,63 @@ export const mountBoard: Mount = (el, ui) => {
 
   // ---- camera ----
 
-  const applyCamera = () => world.setAttribute('transform', `translate(${camera.x} ${camera.y}) scale(${camera.scale})`);
+  function applyCamera(): void {
+    for (const layer of [under, world]) layer.setAttribute('transform', `translate(${camera.x} ${camera.y}) scale(${camera.scale})`);
+    frame ||= requestAnimationFrame(paint);
+  }
+
+  // ---- pictures ----
+
+  let frame = 0;
+  let picture: Composed | null = null;
+  let pictureFor = '';
+  /** Per piece of the station. */
+  let keys: string[] = [];
+  let gone = false;
+
+  /** Draws the station's picture where the camera is. */
+  function paint(): void {
+    frame = 0;
+    const { width, height } = svg.getBoundingClientRect();
+    const dots = devicePixelRatio || 1;
+    const w = Math.round(width * dots), h = Math.round(height * dots);
+    if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+    const context = canvas.getContext('2d')!;
+    context.clearRect(0, 0, w, h);
+    if (!picture) return;
+    context.imageSmoothingQuality = 'high';
+    const cell = CELL * camera.scale * dots;
+    context.drawImage(picture.canvas, camera.x * dots + picture.x * cell, camera.y * dots + picture.y * cell,
+      (picture.canvas.width / PICTURE_CELL) * cell, (picture.canvas.height / PICTURE_CELL) * cell);
+  }
+
+  /** Puts the pictures together again if the station changed. Pieces whose picture is still loading are drawn plainly. */
+  function composeStation(): void {
+    keys = chooseKeys(station.pieces, snap.config.modules);
+    const parts = station.pieces.flatMap(({ x, y }, i) => (isLoaded(keys[i]!) ? [{ key: keys[i]!, x, y }] : []));
+    const now = parts.map((p) => `${p.key}@${p.x},${p.y}`).join(' ');
+    if (now !== pictureFor) {
+      picture = compose(parts);
+      pictureFor = now;
+      frame ||= requestAnimationFrame(paint);
+    }
+    const missing = keys.filter((key) => !isLoaded(key));
+    if (missing.length) {
+      void Promise.all(missing.map(load)).then((done) => {
+        if (!gone && done.some(Boolean)) drawStation();
+      });
+    }
+  }
+
+  /** So that a room turned or put down shows at once. */
+  function preload({ held, shape }: Holding): void {
+    const def = held.kind === 'module' ? snap.view.shelf[held.slot]!.module : held.shape;
+    for (let orientation = 0; orientation < 8; orientation++) {
+      if (canonical(shape, orientation) !== orientation) continue;
+      const key = pictureKey({ kind: held.kind, def, orientation }, snap.config.modules);
+      for (const k of [key, `${key}-fit`]) if (pictureOf(k)) void load(k);
+    }
+  }
 
   function fit(): void {
     const { width, height } = svg.getBoundingClientRect();
@@ -221,7 +287,10 @@ export const mountBoard: Mount = (el, ui) => {
       const def = moduleOf(ghost, snap.config.modules);
       const hatches = after?.hatches[station.pieces.length]
         ?? ghost.look.hatches.map(([x, y, side]) => ({ x: ghost!.x + x, y: ghost!.y + y, side, state: 'open' as const }));
-      let html = `<g class="${spot ? 'fits' : 'misfit'}">${pieceSvg(ghost, { def, hatches })}${cellsSvg(ghost.look.exhaust.map(([x, y]) => [ghost!.x + x, ghost!.y + y]), 'exhaust')}</g>`;
+      // Where it is illegal it may overlap, and then the cells it needs say nothing.
+      const key = spot ? chooseKeys(pieces, snap.config.modules).at(-1)! : pictureKey(ghost.piece, snap.config.modules);
+      let html = `<g class="${spot ? 'fits' : 'misfit'}">${pictureSvg(key, ghost.x, ghost.y)}<path class="outline" d="${
+        outline(placedCells(ghost))}"/>${pieceSvg(ghost, { def, hatches, pictured: true })}${cellsSvg(ghost.look.exhaust.map(([x, y]) => [ghost!.x + x, ghost!.y + y]), 'exhaust')}</g>`;
       // Hatches of the station that this would block.
       after?.hatches.slice(0, -1).forEach((list, i) => {
         list.forEach((h, k) => {
@@ -236,11 +305,12 @@ export const mountBoard: Mount = (el, ui) => {
   function drawStation(): void {
     const { modules } = snap.config;
     const tomatoes = snap.tomatoes[seat] ?? [];
-    let html = cellsSvg(analysis.exhaust.values(), 'exhaust');
-    html += station.pieces.map((p, i) => pieceSvg(p, {
+    composeStation();
+    under.innerHTML = cellsSvg(analysis.exhaust.values(), 'exhaust');
+    piecesLayer.innerHTML = station.pieces.map((p, i) => pieceSvg(p, {
       def: moduleOf(p, modules), hatches: analysis.hatches[i]!, tomatoes: tomatoes[i] ?? 0, airtight: p.piece.airtight,
+      pictured: isLoaded(keys[i]!),
     })).join('');
-    piecesLayer.innerHTML = html;
     root.style.setProperty('--seat', SEAT_COLOURS[seat]!);
 
     const cells = new Map<string, [number, number]>();
@@ -404,6 +474,7 @@ export const mountBoard: Mount = (el, ui) => {
     }
     if (moved || changed) hovered = -1;
     holding = holdingNow();
+    if (holding) preload(holding);
     if (!holding) pointer = null;
     aim();
     drawBar();
@@ -558,6 +629,7 @@ export const mountBoard: Mount = (el, ui) => {
 
   const resize = new ResizeObserver(() => {
     if (auto) fit();
+    else paint();
   });
   resize.observe(viewBox);
 
@@ -565,6 +637,8 @@ export const mountBoard: Mount = (el, ui) => {
   render();
 
   return () => {
+    gone = true;
+    cancelAnimationFrame(frame);
     for (const off of offs) off();
     resize.disconnect();
     window.removeEventListener('keydown', onKey);
