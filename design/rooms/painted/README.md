@@ -3,6 +3,8 @@
 **The owner's newest idea, tested and working (`top-station.jpg`): see every room from straight above, with all walls leaning outwards.**
 The top of a wall lies on the room's outline and the floor is smaller, so nothing covers a neighbour, no depth pictures are needed,
 and a painting can be turned without looking wrong. The marks are put on afterwards, so they stay upright in turned rooms.
+**Points and type are one badge, always in the top left** (the owner's wish): as near to the corner as doors and slanted walls allow. The
+bonus or penalty lies near the middle. Checked for all 270 pictures: all marks fit; in two tiny rooms they cover a bit of a door.
 
 - `top.py` draws the plans, all in a few seconds, without Blender. `paint.py` paints over them (about $0.06 each) into `top/`.
   `station.py` joins four rooms as a test; its `cut` and `marks` are the start of what makes the game's pictures.

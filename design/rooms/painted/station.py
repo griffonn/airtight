@@ -3,11 +3,14 @@ import json, os
 import cv2
 import numpy as np
 from PIL import Image
-from shapely.geometry import Point, box
+from shapely.geometry import box
 from paint import BACK, frame, here, out
-from top import FOOT, PX, ROOMS, S, draw
+from shapely.ops import unary_union
+from shapely.prepared import prep
+from top import FOOT, PX, RIM, ROOMS, S, draw
 
 back = np.array([int(BACK[i:i + 2], 16) for i in (1, 3, 5)], 'uint8')
+BADGE = 328 / 400, 184 / 400         # cells
 SIGNS = f'{os.path.dirname(here)}/build/signs'
 
 
@@ -38,26 +41,55 @@ def cut(key):
     return Image.fromarray(np.dstack([art, alpha])), ox, oy
 
 
-def marks(room, o):
-    """[(sign, x, y, width)]: points top left, type top right, plate in the middle; always upright, whatever the turn."""
-    if room['type'] == 'hull':
-        return []
+def free(room, o, door=FOOT + .03):
+    """Where marks may lie: inside the top edge of the walls and not on a door (this deep)."""
     poly = S.outline(o, room['id'])
-    floor = poly.buffer(-.16, join_style=2)
+    doors = []
     for h in o['hatches']:
         (x, y), (dx, dy) = S.hatch_mid(h), S.DIRS[h[2]]
-        floor = floor.difference(box(*sorted([x - dx * .4 - dy * .35, x + dy * .35 + dx * .1])[:1], min(y - dy * .4, y + dy * .1, y - dx * .35, y + dx * .35),
-                                     max(x - dx * .4, x + dx * .1, x + dy * .35, x - dy * .35), max(y - dy * .4, y + dy * .1, y - dx * .35, y + dx * .35)))
-    spots = [(i / 16, j / 16) for i in range(o['width'] * 16 + 1) for j in range(o['height'] * 16 + 1) if floor.contains(Point(i / 16, j / 16).buffer(.25))]
-    a = min(spots, key=lambda p: (p[1] * 1.5 + p[0], p[1]))
-    b = min((p for p in spots if np.hypot(p[0] - a[0], p[1] - a[1]) > .55), key=lambda p: (p[1] * 1.5 - p[0], p[1]))
-    res = [(f"points-{room['points']}", *a, .5), (f"type-{room['type']}", *b, .5)]
+        a, b = (x - dx * door - dy * .33, y - dy * door - dx * .33), (x + dy * .33, y + dx * .33)
+        doors.append(box(min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])))
+    return poly, poly.buffer(-RIM, join_style=2).difference(unary_union(doors))
+
+
+def fit(area, size, cost):
+    """The cheapest place for a mark of this size on a fine grid, or None."""
+    w, h = size
+    x0, y0, x1, y1 = area.bounds
+    ready = prep(area)
+    grid = ((x0 + w / 2 + i / 32, y0 + h / 2 + j / 32) for i in range(int((x1 - x0 - w) * 32) + 1) for j in range(int((y1 - y0 - h) * 32) + 1))
+    for c, x, y in sorted((cost(*p), *p) for p in grid):
+        if ready.contains(box(x - w / 2, y - h / 2, x + w / 2, y + h / 2)):
+            return x, y
+
+
+def marks(room, o, door=FOOT + .03):
+    """[(sign, x, y, width, height)]: one badge with points and type as near to the top left as doors allow, and the bonus or penalty
+    as near to the middle as it can. Always upright, whatever the turn."""
+    if room['type'] == 'hull':
+        return []
+    poly, area = free(room, o, door)
+    x0, y0, _, _ = poly.bounds
+    w, h = BADGE
+    at = fit(area, BADGE, lambda x, y: (x - x0) + 1.2 * (y - y0))
+    if not at:
+        return marks(room, o, door - .05)
+    res = [(f"badge-{room['type']}-{room['points']}", *at, w, h)]
     if room['icons']:
         ic = room['icons']
-        key = f"{ic['by']}{ic['points']}-{'-'.join(ic['types'])}"
-        c = poly.centroid
-        wide = (232 + len(ic['types']) * 176) / 400 * .56
-        res.append((f'{key}-wide', c.x, c.y, wide * (1.25 if poly.area > 11 else 1)))
+        key, n = f"{ic['by']}{ic['points']}-{'-'.join(ic['types'])}", len(ic['types'])
+        rest = area.difference(box(at[0] - w / 2, at[1] - h / 2, at[0] + w / 2, at[1] + h / 2).buffer(.04, join_style=2))
+        c = (poly.bounds[0] + poly.bounds[2]) / 2, (poly.bounds[1] + poly.bounds[3]) / 2
+        kinds = [('wide', (232 + n * 176) / 400, .56)] + ([('tight', (338 if n == 2 else 444) / 400, .56), ('stack', .84, .82)] if n > 1 else [])
+        for f in (1, .9, .8, .7, .6):
+            spots = [(np.hypot(p[0] - c[0], p[1] - c[1]) + .25 * (kind == 'stack'), kind, p, pw * f, ph * f) for kind, pw, ph in kinds
+                     if (p := fit(rest, (pw * f, ph * f), lambda x, y: np.hypot(x - c[0], y - c[1])))]
+            if spots:
+                _, kind, p, pw, ph = min(spots)
+                res.append((f'{key}-{kind}', *p, pw, ph))
+                break
+        else:                                                    # a tiny room between two doors: cover a bit of them
+            return marks(room, o, door - .05)
     return res
 
 
@@ -69,9 +101,9 @@ def turned(key, t, signs=True):
     im = im.rotate(-90 * t, expand=True)
     l, u = [(l, u), (b, l), (r, b), (u, r)][t]
     o = next(o for o in room['orientations'] if o['t'] == t)
-    for sign, x, y, width in marks(room, o) if signs else []:
+    for sign, x, y, width, height in marks(room, o) if signs else []:
         s = Image.open(f'{SIGNS}/{sign}.png').convert('RGBA')
-        s = s.resize((round(width * PX), round(width * PX * s.height / s.width)), Image.LANCZOS)
+        s = s.resize((round(width * PX), round(height * PX)), Image.LANCZOS)
         im.alpha_composite(s, (round(l + x * PX - s.width / 2), round(u + y * PX - s.height / 2)))
     return im, l, u
 
