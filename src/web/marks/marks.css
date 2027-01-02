@@ -1,0 +1,6 @@
+/* Icon ink is dark, so every mark sits on a plate; type plates set their own colour. */
+.mk { display: inline-flex; flex: none; padding: 2px; border-radius: 4px; background: #dfe6f2; vertical-align: middle; line-height: 0; }
+.mk img { display: block; object-fit: contain; }
+.mk-label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.mk-neighbour { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; }
+.mk-gap { display: inline-block; vertical-align: middle; }

@@ -59,7 +59,7 @@ export function showSetup(el: HTMLElement, saved: SavedGame | null, start: (s: S
       <div class="seats"></div>
       <p><button type="button" data-add>+ Add player</button></p>
       <p class="dim" data-note></p>
-      <p><label>Seed (optional) <input name="seed" inputmode="numeric" pattern="[0-9]{0,9}" maxlength="9" placeholder="random" title="Up to 9 digits. The same seed gives the same deal."></label></p>
+      <details><summary>Repeat a deal</summary><p><label>Seed (optional) <input name="seed" inputmode="numeric" pattern="[0-9]{0,9}" maxlength="9" placeholder="random" title="Up to 9 digits. The same seed gives the same deal."></label></p></details>
       <p><button type="submit" class="${info && !info.over ? '' : 'primary'}">Start</button>
         ${info && !info.over ? '<span class="dim">Replaces the saved game.</span>' : ''}</p>
     </form>
@@ -91,6 +91,8 @@ export function showSetup(el: HTMLElement, saved: SavedGame | null, start: (s: S
   renderSeats();
 
   const form = q<HTMLFormElement>('form');
+  // A browser cannot point at a wrong seed in a closed section.
+  form.addEventListener('invalid', () => { q<HTMLDetailsElement>('details').open = true; }, true);
   form.addEventListener('input', (e) => {
     const field = e.target as HTMLInputElement | HTMLSelectElement;
     if (field.name === 'seed') seed = field.value;

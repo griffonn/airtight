@@ -1,7 +1,7 @@
 # Marks: type colours, type icons, textures, bonus and penalty icons
 
-Chosen by the owner on 2027-01-01, one design per item. Overview: `sheet.png`. **Not yet used by the browser UI**, which
-still has its placeholder colours.
+Chosen by the owner on 2027-01-01, one design per item. Overview: `sheet.png`. The browser UI uses all but the textures
+(`src/web/marks/`).
 
 | Type | Fill | Ink | Icon | Texture |
 |---|---|---|---|---|

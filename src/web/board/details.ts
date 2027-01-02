@@ -2,6 +2,7 @@
 import type { ModuleDef } from '../../engine/types.ts';
 import type { Placed } from '../core/geometry.ts';
 import { escapeHtml, iconsText, SCORE_PARTS, sealBonus, TUBE_NAMES, TYPE_NAMES } from '../core/text.ts';
+import { blockedMark, neighbourMark, sealIcon, tomatoMark, typeIcon } from '../marks/index.ts';
 import type { Preview, Snapshot } from '../core/types.ts';
 import { linkedTo, moduleOf, roomsToHub, touching, type Station } from './model.ts';
 
@@ -18,12 +19,12 @@ export function pieceDetails(i: number, pieces: readonly Placed[], station: Stat
   const count = (state: string) => station.hatches[i]!.filter((h) => h.state === state).length;
   const total = station.hatches[i]!.length;
   const lines = [`<b>${escapeHtml(pieceName(p, modules))}</b>`];
-  if (def) lines.push(`${TYPE_NAMES[def.type]} · ${def.points} printed points`);
+  if (def) lines.push(`${typeIcon(def.type, { hidden: true })} ${TYPE_NAMES[def.type]} · ${def.points} printed points`);
 
   if (def?.icons) {
     const set = def.icons.by === 'link' ? linkedTo(station, pieces, i) : touching(station, pieces, i);
     const counted = [...set].map((j) => moduleOf(pieces[j]!, modules)).filter((m) => m && def.icons!.types.includes(m.type));
-    lines.push(`${iconsText(def.icons)}<br>now: <b>${signed(counted.length * def.icons.points)}</b>${
+    lines.push(`${neighbourMark(def.icons, { hidden: true })} ${iconsText(def.icons)}<br>now: <b>${signed(counted.length * def.icons.points)}</b>${
       counted.length ? ` (${counted.map((m) => escapeHtml(m!.name)).join(', ')})` : ''}`);
   }
 
@@ -35,7 +36,7 @@ export function pieceDetails(i: number, pieces: readonly Placed[], station: Stat
 
   if (def) {
     const airtight = p.piece.airtight;
-    const bonus = sealBonus(def.type, snap.config, def, p.look.exhaust.length);
+    const bonus = `${sealIcon(def.type, { hidden: true })} ${sealBonus(def.type, snap.config, def, p.look.exhaust.length)}`;
     if (airtight) lines.push(`<span class="good">✔ Airtight</span> — ${def.type === 0 ? 'quarters' : 'bonus paid'}: ${bonus}`);
     else if (count('met') + count('open') < total) lines.push(`<span class="bad">Can never be airtight.</span> Bonus was: ${bonus}`);
     else lines.push(`Not airtight. Connect all hatches for: ${bonus}`);
@@ -44,7 +45,7 @@ export function pieceDetails(i: number, pieces: readonly Placed[], station: Stat
       if (rooms !== null) lines.push(`${rooms} room(s) on the way to the hub: ${Math.min(6, 2 * rooms)} points ${airtight ? 'at game end' : 'once airtight'}`);
     }
     if (def.type === 1) {
-      lines.push(airtight ? `🍅 ${snap.tomatoes[seat]?.[i] ?? 0} of ${total + 1} tomatoes (1 point each)` : `Holds up to ${total + 1} tomatoes once airtight`);
+      lines.push(airtight ? `${tomatoMark({ hidden: true })} ${snap.tomatoes[seat]?.[i] ?? 0} of ${total + 1} tomatoes (1 point each)` : `Holds up to ${total + 1} tomatoes once airtight`);
     }
   }
   if (p.look.exhaust.length) lines.push(`Exhaust: ${p.look.exhaust.length} cell(s) behind it stay empty for good`);
@@ -72,14 +73,14 @@ export function previewText(
   for (const i of preview.sealed) {
     const p = i < before.length ? before[i]! : ghost;
     const def = moduleOf(p, modules);
-    if (def) lines.push(`<span class="good">✔ Seals ${escapeHtml(def.name)}</span>: ${sealBonus(def.type, config, def, p.look.exhaust.length)}`);
+    if (def) lines.push(`<span class="good">✔ Seals ${escapeHtml(def.name)}</span>: ${sealIcon(def.type, { hidden: true })} ${sealBonus(def.type, config, def, p.look.exhaust.length)}`);
   }
   const extra: string[] = [];
   if (preview.freeTubes > 0) extra.push(`+${preview.freeTubes} free tube`);
   if (preview.extraActions > 0) extra.push(`+${preview.extraActions} extra action`);
   if (extra.length) lines.push(`<span class="good">${extra.join(', ')}</span>`);
   if (blockedNow > 0) {
-    lines.splice(1, 0, `<span class="warn">⚠ Blocks ${blockedNow} hatch${blockedNow > 1 ? 'es' : ''} (${signed(-blockedNow)} point${blockedNow > 1 ? 's' : ''}) — marked ✕ on the board</span>`);
+    lines.splice(1, 0, `<span class="warn">${blockedMark({ hidden: true })} Blocks ${blockedNow} hatch${blockedNow > 1 ? 'es' : ''} (${signed(-blockedNow)} point${blockedNow > 1 ? 's' : ''}) — marked on the board</span>`);
   }
   return lines.map((l) => `<div>${l}</div>`).join('');
 }
