@@ -127,6 +127,10 @@ export const mountInfo: Mount = (el, ui) => {
 
   function showScores(snap: Snapshot): void {
     if (el.querySelector('dialog')) return;
+    if (ui.online) {
+      showOver(root, snap, ui.online.again, () => ui.quit(), 'Leave');
+      return;
+    }
     showOver(root, snap, () => {
       requestRematch(snap.setup.seats);
       ui.quit();
@@ -161,7 +165,9 @@ export const mountInfo: Mount = (el, ui) => {
     else if (act === 'scores') showScores(game.snapshot());
     else if (act === 'quit') {
       if (game.snapshot().waiting === 'over'
-        || confirm('Leave this game? You can continue it from the start screen until you start another one.')) ui.quit();
+        || confirm(!ui.online ? 'Leave this game? You can continue it from the start screen until you start another one.'
+          : ui.online.again ? 'Leave this game? It stops for everyone until you continue it from the start screen.'
+            : 'Leave this game? The others wait for you. You can come back with the invite link.')) ui.quit();
     } else if (act === 'station') {
       selection.set({ station: selection.get().station === seat ? null : seat });
     } else if (act === 'breakdown') {

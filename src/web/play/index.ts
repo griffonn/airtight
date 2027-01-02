@@ -214,7 +214,7 @@ export const mountPlay: Mount = (el, ui) => {
         </div></div>`;
     }
     if (s.waiting === 'bot') return '';
-    if (s.waiting === 'over') return '<div class="play-bar"><button class="primary" data-do="quit">New game</button></div>';
+    if (s.waiting === 'over') return `<div class="play-bar"><button class="primary" data-do="quit">${ui.online ? 'Leave' : 'New game'}</button></div>`;
     if (s.waiting !== 'turn') return '';
     const me = s.view.players[s.actor]!;
     const mayScavenge = s.legal.includes(SCAVENGE);

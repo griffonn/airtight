@@ -4,7 +4,7 @@
  */
 import type { BotRunner } from './bots.ts';
 import { createGame, type SavedGame, type SharedGame } from './game.ts';
-import type { Game, Move, Setup, Shared } from './types.ts';
+import type { Game, Move, SeatKind, Setup, Shared } from './types.ts';
 
 /** A connection to one other device, whatever carries it. Messages are plain data and arrive whole and in order. */
 export interface Channel {
@@ -40,6 +40,14 @@ function isMove(message: unknown): message is Move {
   return Number.isInteger(at) && (kind === 'undo' || ((kind === 'tags' || kind === 'act') && Number.isInteger(action)));
 }
 
+const KINDS: readonly SeatKind[] = ['human', 'easy', 'normal', 'hard'];
+/** Whether what another device sent can be a game's setup. One seat is enough, for a lobby. */
+export function isSetup(x: unknown): x is Setup {
+  const { seats, seed } = (x ?? {}) as Record<string, unknown>;
+  return Number.isInteger(seed) && Array.isArray(seats) && seats.length >= 1 && seats.length <= 4
+    && seats.every((s) => typeof s?.name === 'string' && KINDS.includes(s.kind));
+}
+
 export function hostGame(setup: Setup, { seat: own, ...options }: HostOptions): Host {
   const game = createGame(setup, { ...options, online: { seat: own } });
   const guests = new Map<number, Channel>();
@@ -64,7 +72,7 @@ export function hostGame(setup: Setup, { seat: own, ...options }: HostOptions): 
 }
 
 export interface GuestEvents {
-  /** The host's first message has arrived. */
+  /** The host's first message has arrived, or the first of another game: then the old one is over. */
   started(game: Game): void;
   /** The host's game does not fit the rules here: the two run different versions. */
   failed(error: unknown): void;
@@ -75,7 +83,9 @@ export function joinGame(channel: Channel, { started, failed }: GuestEvents): vo
   channel.receive((message) => {
     try {
       const shared = message as Update;
-      if (game) {
+      if (!isSetup(shared?.setup)) throw new Error('Not a game');
+      // The seed tells games apart.
+      if (game?.snapshot().setup.seed === shared.setup.seed) {
         game.load(shared);
         return;
       }
@@ -84,6 +94,7 @@ export function joinGame(channel: Channel, { started, failed }: GuestEvents): vo
         online: { seat: shared.seat, send: (move) => channel.send(move) },
       });
       joined.load(shared);
+      game?.dispose();
       game = joined;
     } catch (error) {
       failed(error);

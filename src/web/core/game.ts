@@ -5,12 +5,15 @@ import {
 } from '../../engine/index.ts';
 import { MODULES } from '../../deck/station/index.ts';
 import type { BotRunner } from './bots.ts';
+import type { SavedSession } from './session.ts';
 import { SCORE_PARTS, TYPE_NAMES, TUBE_NAMES } from './text.ts';
 import type { Game, LogEntry, Move, Preview, Price, SeatKind, Setup, Shared, Snapshot, Waiting } from './types.ts';
 
 export interface SavedGame {
   readonly setup: Setup;
   readonly actions: readonly Action[];
+  /** Only if this device was the host of an online game. */
+  readonly online?: SavedSession;
 }
 
 export interface GameOptions {

@@ -1,6 +1,7 @@
 import './info.css';
 import { createGame, type SavedGame } from '../core/game.ts';
 import { escapeHtml, SEAT_COLOURS } from '../core/text.ts';
+import { myName, setMyName } from '../core/storage.ts';
 import type { SeatKind, Setup } from '../core/types.ts';
 import { showHelp } from './help.ts';
 
@@ -26,14 +27,21 @@ function inspect(saved: SavedGame): { over: boolean; text: string } | null {
     const { view, waiting } = game.snapshot();
     game.dispose();
     const names = saved.setup.seats.map((s) => s.name).join(', ');
-    return { over: waiting === 'over', text: `${waiting === 'over' ? 'finished' : `round ${view.round + 1}`} · ${names}` };
+    return { over: waiting === 'over', text: `${saved.online ? 'online · ' : ''}${waiting === 'over' ? 'finished' : `round ${view.round + 1}`} · ${names}` };
   } catch {
     return null;
   }
 }
 
+export interface SetupChoices {
+  start(setup: Setup): void;
+  resume(saved: SavedGame): void;
+  /** Host an online game. */
+  online(): void;
+}
+
 /** Fills `el` with the start screen. */
-export function showSetup(el: HTMLElement, saved: SavedGame | null, start: (s: Setup) => void, resume: (s: SavedGame) => void): void {
+export function showSetup(el: HTMLElement, saved: SavedGame | null, { start, resume, online }: SetupChoices): void {
   if (rematch) {
     const seats = rematch;
     rematch = null;
@@ -41,7 +49,7 @@ export function showSetup(el: HTMLElement, saved: SavedGame | null, start: (s: S
     return;
   }
   const info = saved ? inspect(saved) : null;
-  const seats: Seat[] = (info ? saved!.setup.seats : [
+  const seats: Seat[] = (info && !saved!.online ? saved!.setup.seats : [
     { name: defaultName(0, 'human'), kind: 'human' as const },
     { name: defaultName(1, 'normal'), kind: 'normal' as const },
   ]).map((s) => ({ ...s }));
@@ -49,13 +57,19 @@ export function showSetup(el: HTMLElement, saved: SavedGame | null, start: (s: S
 
   el.innerHTML = `<main class="setup">
     <h1>Airtight</h1>
-    <p class="dim">Build a space station out of rooms. 2–4 players, on one device.</p>
+    <p class="dim">Build a space station out of rooms. 2–4 players, on one device or online.</p>
     <p><button type="button" data-help>How to play</button></p>
     ${saved && !info ? '<section class="box"><p role="alert">Your saved game can’t be continued: it was made under older rules (buying a corridor now takes your action), or it is damaged. Starting a new game replaces it.</p></section>' : ''}
     ${info ? `<section class="box"><button type="button" class="${info.over ? '' : 'primary'}" data-resume>${info.over ? 'Look at the last game' : 'Continue saved game'}</button>
       <span class="dim">${escapeHtml(info.text)}</span></section>` : ''}
-    <form class="box">
-      <h2>New game</h2>
+    <form class="box" data-online>
+      <h2>Play online with friends</h2>
+      <p><label>Your name <input name="me" value="${escapeHtml(myName())}" maxlength="16" required autocomplete="nickname"></label>
+        <button type="submit">Create an invite link</button></p>
+      <p class="dim">Your browsers connect directly to each other, so players can see each other's internet address.</p>
+    </form>
+    <form class="box" data-local>
+      <h2>New game on this device</h2>
       <div class="seats"></div>
       <p><button type="button" data-add>+ Add player</button></p>
       <p class="dim" data-note></p>
@@ -90,7 +104,15 @@ export function showSetup(el: HTMLElement, saved: SavedGame | null, start: (s: S
 
   renderSeats();
 
-  const form = q<HTMLFormElement>('form');
+  q<HTMLFormElement>('[data-online]').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = q<HTMLInputElement>('[name=me]').value.trim();
+    if (!name) return;
+    setMyName(name);
+    online();
+  });
+
+  const form = q<HTMLFormElement>('form[data-local]');
   // A browser cannot point at a wrong seed in a closed section.
   form.addEventListener('invalid', () => { q<HTMLDetailsElement>('details').open = true; }, true);
   form.addEventListener('input', (e) => {
