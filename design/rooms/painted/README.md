@@ -1,13 +1,13 @@
-# Painted rooms: changing to a view from straight above, not in the game
+# Painted rooms, seen from straight above: all but the triangles done, not in the game yet
 
-**The owner's newest idea, tested and working (`top-station.jpg`): see every room from straight above, with all walls leaning outwards.**
+**The owner's idea (`top-rooms.jpg`, `top-station-9.jpg`, `top-station-11.jpg`): see every room from straight above, with all walls leaning outwards.**
 The top of a wall lies on the room's outline and the floor is smaller, so nothing covers a neighbour, no depth pictures are needed,
 and a painting can be turned without looking wrong. The marks are put on afterwards, so they stay upright in turned rooms.
 **Points and type are one badge, always in the top left** (the owner's wish): as near to the corner as doors and slanted walls allow. The
 bonus or penalty lies near the middle. Checked for all 270 pictures: all marks fit; in two tiny rooms they cover a bit of a door.
 
 **The 11 triangles: new cells and doors proposed, waits for the owner's yes (`triangles/triangles.png`).** Rejected by the owner: triangles with
-docking tubes (still in `top.py`: `triangle`, `tubes`; take them out) and soft, rounded shapes ("I prefer straight lines"). Proposed:
+docking tubes and soft, rounded shapes ("I prefer straight lines"). Proposed:
 - every slant is 45 degrees and cuts cells exactly in half; doors only on straight walls. Doors on slants were tried: with only slanted doors
   to meet, too few connect (56% of triangles airtight, 92% without them, in a simple simulation), else they need a connector like the tubes;
 - a room owns every cell it touches, so one picture per room is enough; the free half of a cut cell can be used only by the opposite half of
@@ -20,11 +20,14 @@ docking tubes (still in `top.py`: `triangle`, `tubes`; take them out) and soft, 
 - Porch, Wedge, Two-Stroke, Regret and Doorstop are not symmetrical: mirrored placements flip the painting, so no lettering in them.
 
 - `top.py` draws the plans, all in a few seconds, without Blender. `paint.py` paints over them (about $0.06 each) into `top/`.
-  `station.py` joins four rooms as a test; its `cut` and `marks` are the start of what makes the game's pictures.
-- Done: 4 test paintings in `top/`. The other 71 rooms, the hub and 3 corridors wait for the owner's yes (about $5).
+  `check.py` finds paintings that moved a wall or door or filled empty space; look at all of them too. `station.py sheet 9 11` makes the
+  overview and two stations; its `cut` and `marks` are the start of what makes the game's pictures. `cut` takes the top edge of the
+  walls from the plan, so all walls join alike, and the nozzles too where the painting has no flame.
+- Done: the hub, 3 corridors and all 64 rooms that are not triangles. Cracked Cupola is an old trial in a shape that goes away.
+  Five were painted twice, with a wish in `wishes.json`. The 11 triangles wait for their shapes.
 - Then: make the pictures for the game; take the depth pictures out of `src/web/art/`; draw the rooms with round or slanted walls also in
   their exact cells (`-fit`), for when neighbours are close; keep marks off the one big thing where possible.
-- Spent so far: about $4.49 in all, and perhaps a few calls that were cut off. `paint.py` stops at `LIMIT`.
+- Spent so far: about $8.82 in all, and perhaps a few calls that were cut off. `paint.py` stops at `LIMIT`.
 
 Everything below is about the **earlier, slanted view**: 41 paintings in `raw/`, plans by `guide.py`, pictures by `finish.py`. It can go
 once the new view is decided. `paint.py` no longer paints it.
