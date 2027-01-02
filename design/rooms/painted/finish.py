@@ -1,7 +1,7 @@
 """Turns the paintings in raw/ into room pictures: laid exactly over the guide, cut to its outline, with the crisp marks back on top.
-Writes sprites/<id>.webp (the board's size, as design/rooms/sprites) and sprites/<id>@2x.webp, and sheet.jpg (before and after).
-  python3 design/rooms/painted/finish.py"""
-import json, os
+Writes sprites/<id>.webp (the board's size, as design/rooms/sprites) and sprites/<id>@2x.webp, and the sheets (before and after).
+  python3 design/rooms/painted/finish.py [id id]"""
+import json, math, os, sys
 from multiprocessing import Pool
 import cv2
 import numpy as np
@@ -72,17 +72,21 @@ def finish(name):
 
 if __name__ == '__main__':
     os.makedirs(f'{here}/sprites', exist_ok=True)
-    jobs = list(json.load(open(f'{here}/rooms.json')))
+    jobs = json.load(open(f'{here}/rooms.json'))
     with Pool(4) as pool:
-        print(*pool.imap(finish, jobs), sep='\n')
+        print(*pool.imap(finish, sys.argv[1:] or jobs), sep='\n')
     font = lambda s: ImageFont.truetype('/usr/share/fonts/opentype/inter/Inter-Bold.otf', s)
     names = {r['id']: r['name'] for r in json.load(open(f'{os.path.dirname(here)}/rooms.json'))}
-    sheet = Image.new('RGB', (2 * 1640, 5 * 800), BACK)
-    d = ImageDraw.Draw(sheet)
-    for i, name in enumerate(jobs):
-        for j, f in enumerate((f'{out}/sprites/{name}-marked.webp', f'{here}/sprites/{name}@2x.webp')):
-            im = Image.open(f).convert('RGBA'); im.thumbnail((780, 690))
-            cx, cy = i % 2 * 1640 + 410 + j * 810, i // 2 * 800 + 370
-            sheet.paste(im, (cx - im.width // 2, cy - im.height // 2), im)
-        d.text((i % 2 * 1640 + 815, i // 2 * 800 + 755), names[name], font=font(32), fill='#e8ecf6', anchor='mm')
-    sheet.save(f'{here}/sheet.jpg', quality=88)
+    # One sheet for the rooms with a written brief, one for those painted from their name.
+    for file, ids in (('sheet', [i for i in jobs if jobs[i]]), ('sheet-by-name', [i for i in jobs if not jobs[i]])):
+        sheet = Image.new('RGB', (2 * 1640, math.ceil(len(ids) / 2) * 800), BACK)
+        d = ImageDraw.Draw(sheet)
+        for i, name in enumerate(ids):
+            for j, f in enumerate((f'{os.path.dirname(here)}/sprites/{name}-0.webp', f'{here}/sprites/{name}@2x.webp')):
+                im = Image.open(f).convert('RGBA')
+                k = min(780 / im.width, 690 / im.height)
+                im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+                cx, cy = i % 2 * 1640 + 410 + j * 810, i // 2 * 800 + 370
+                sheet.paste(im, (cx - im.width // 2, cy - im.height // 2), im)
+            d.text((i % 2 * 1640 + 815, i // 2 * 800 + 755), names[name], font=font(32), fill='#e8ecf6', anchor='mm')
+        sheet.save(f'{here}/{file}.jpg', quality=88)

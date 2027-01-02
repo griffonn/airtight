@@ -10,7 +10,7 @@ import compose as C
 
 STEP = C.DIRS
 meta = json.load(open(f'{top}/sprites.json'))
-painted = json.load(open(f'{here}/rooms.json'))
+painted = [i for i, text in json.load(open(f'{here}/rooms.json')).items() if text]      # the first ten
 rooms = [r for r in json.load(open(f'{top}/rooms.json')) if r['id'] in painted]
 hull = json.load(open(f'{top}/hull.json'))
 hub, tubes = next(r for r in hull if r['id'] == 'hub'), [r for r in hull if r['id'] != 'hub']
