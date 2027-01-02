@@ -79,7 +79,8 @@ What the owner decided:
 - Round and triangular rooms are relaxed, with corners cut for hatches; octagons, not ellipses.
 - It is a space station: connections fit exactly, no overlaps and no gaps.
 
-Checked: every plan (`check.py`), and the joins in 24 stations from bot games (`compose.py`): no gaps, all doors meet.
+Checked: every plan (`check.py`), and the joins in 24 stations from bot games (`compose.py`): all doors meet, and
+the only gaps are slivers of about 2 px where a few round walls meet a neighbour (Porthole Rotunda most).
 Not checked: `rooms.blend` has not been opened since it was saved, and nobody has tried the pictures in the game.
 The owner approved the look on samples and has the full sheets; no comments on those yet.
 
@@ -148,8 +149,6 @@ Candidates for another point: Salvaged Booster Block and Condemned Grain Silo (s
 **Tidy up**
 - The view gives a player's tomato total only; the UI works out the per-garden counts itself (`src/web/core/game.ts`).
 - Card pictures in `neighbours/cards-*.png` predate the last point changes.
-- The pictures in `design/rooms/` of the eleven rooms in `fairness/room-points.md` show their old printed points: make them
-  again (`design/rooms/README.md`) before the UI uses them.
 - `src/deck/candidates/` is unused (ask before deleting).
 - The bot table in `bots.md` predates the tube rule, and may predate the latest deck and bonuses.
 - The 4-player greedy weights were tuned before the tube rule; a short retune did worse and was not kept.

@@ -1,7 +1,7 @@
 # Rooms: pictures made in Blender
 
 Each of the 75 rooms in every orientation that looks different (270), plus the hub and the three corridors (11), which were
-added to test whole stations. The same picture serves the shelf and the board. **Not yet used by the browser UI.**
+added to test whole stations. The same picture serves the shelf and the board. The browser UI uses them (`src/web/art/`).
 Overviews: `sheets/`.
 
 | File | Is |
@@ -44,10 +44,11 @@ python3 design/rooms/floors.py              # floor materials
 node design/rooms/signs.cjs                 # badges from design/marks
 python3 design/rooms/check.py               # plans: cells, hatches
 python3 design/rooms/render.py --part 0/4   # and 1/4, 2/4, 3/4 at the same time; --only <room> --t 0 for one picture
-python3 design/rooms/index.py               # sprites.json and sheets; needs the renders of all rooms in build/
+python3 design/rooms/index.py               # sprites.json and sheets; entries not in build/ are kept
 node design/rooms/stations.ts && python3 design/rooms/compose.py   # seams in stations from bot games
 python3 design/rooms/library.py             # rooms.blend
 ```
 Furniture is in `props.py` (the list per room at its end), plans in `shapes.py`, doors in `hatches.py`, floors in `floors.py`,
 other materials in `kit.py`.
 After a change of points, icons or shapes in the deck, make the pictures again.
+For a few changed rooms, render only those (`render.py --only <id>,<id>`) and then run `index.py`.
