@@ -14,17 +14,26 @@ docking tubes and soft, rounded shapes ("I prefer straight lines"). Proposed:
   another slanted room. Slants touch but never connect. A grey plate fills a half closed in by walls;
 - 7 pointed triangles, 1 with a blunt tip (Tapered Regret), and Nose Cone, Funnel and Doorstop as other straight shapes.
 - Greedy bot in a patched copy of the engine: these rooms airtight 75% (today 73%), scores and length about the same. Cupola then gets 5
-  points, not 4; Pyramid is weak (-1.0 with 4 players, -2.0 with 2), as today, and may deserve 7. Not yet run with the search bot.
+  points, not 4; Pyramid is weak (-1.0 with 4 players, -2.0 with 2), as today, and may deserve 7. The search bot's run is under way
+  (see `docs/HANDOFF.md`).
 - `triangles/rooms.ts.txt`: the exact rooms; `patch.py`: the change to the engine copy (both as the agent left them, a guide, not finished code).
   Also needed: the test reference model, the search bot's shortcuts, the board's placement and preview, the deck checks.
 - Porch, Wedge, Two-Stroke, Regret and Doorstop are not symmetrical: mirrored placements flip the painting, so no lettering in them.
 
 - `top.py` draws the plans, all in a few seconds, without Blender. `paint.py` paints over them (about $0.06 each) into `top/`.
   `check.py` finds paintings that moved a wall or door or filled empty space; look at all of them too. `station.py sheet 9 11` makes the
-  overview and two stations; its `cut` and `marks` are the start of what makes the game's pictures. `cut` takes the top edge of the
+  overview and two stations; `game.py` uses its `cut` and `marks`. `cut` takes the top edge of the
   walls from the plan, so all walls join alike, and the nozzles too where the painting has no flame.
 - Done: the hub, 3 corridors and all 64 rooms that are not triangles. Cracked Cupola is an old trial in a shape that goes away.
   Five were painted twice, with a wish in `wishes.json`. The 11 triangles wait for their shapes.
+- To paint or change a room (from the repository root; needs `pip install shapely pillow opencv-python-headless`):
+```
+node design/rooms/export.ts && node design/rooms/signs.cjs      # once, and after changes of the deck
+python3 design/rooms/painted/top.py <id>                        # the plan
+GAI_API_KEY=... python3 design/rooms/painted/paint.py <id>      # paid, about $0.06; extra words for a room go in wishes.json
+python3 design/rooms/painted/check.py <id>                      # and look at it
+python3 design/rooms/painted/game.py <id>                       # the game's pictures
+```
 - **Doors are openings in the wall** (`doors-before-after.jpg`): they narrow as the wall leans, and a cyan strip in the wall's top edge shows them
   from afar. The first ones were plates drawn over the wall, and the owner found them stuck on. All 68 paintings have the new doors:
   `retouch.py` put them into the finished paintings and had only the doors painted in. Three rooms were changed a little more, so that the big
@@ -35,21 +44,23 @@ docking tubes and soft, rounded shapes ("I prefer straight lines"). Proposed:
   thing is cut at a corner.
 - Left: the 11 triangles still show their rendered pictures, seen from an angle with high walls. When they are painted: remove
   `sprites/depth/`, the depth in `pictures.ts` and its check in `test/web/pictures.test.ts`.
-- Spent so far: about $12.68 in all, and perhaps a few calls that were cut off. `paint.py` stops at `LIMIT`.
+- Spent so far: about $12.68 in all, and perhaps a few calls that were cut off. The owner agreed to $13.50, which is
+  `LIMIT` in `paint.py`. **The costs are counted in `../build/painted/costs.jsonl`, which is not in the repository: in a fresh copy the count starts
+  at 0**, so lower `LIMIT` to what is left first.
 
 Everything below is about the **earlier, slanted view**: 41 paintings in `raw/`, plans by `guide.py`, pictures by `finish.py`. It can go
-once the new view is decided. `paint.py` no longer paints it.
+now (ask the owner first: the paintings cost money). `paint.py` no longer paints it, and the commands below no longer work.
 
 | File | Is |
 |---|---|
-| `board/<room>-<t>.webp`, `-fit.webp`, `board/depth/`, `board/sprites.json` | what the game is to load, made by `finish.py` (not in the repository yet); same format as in `../README.md` |
+| `board/<room>-<t>.webp`, `-fit.webp`, `board/depth/`, `board/sprites.json` | what `finish.py` made for the game (not in the repository); same format as in `../README.md` |
 | `raw/<room>.webp` | the painting as it came: the only part that costs money to make again |
 | `sheets/` | overviews per type, as far as done |
 | `sprites/`, `sheet.jpg`, `sheet-by-name.jpg`, `station.jpg` | the earlier trials, before the futuristic look |
 | `wishes.json` | extra words in the prompt for single rooms |
 | `rotation-test.jpg` | the trial of painting the other orientations |
 
-## What the owner decided
+## What the owner decided (also holds for the new view, except the marks: they are upright now)
 - A hand-painted look (gouache and ink), full of things. **Each room has its own features, from its name**, within the mood of its type.
 - Unmistakably a space station of the future, also where the name is homely.
 - **For now one painting per room, turned as it is**, marks included, so a turned room shows its number sideways or upside down.
