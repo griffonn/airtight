@@ -13,6 +13,7 @@ are well advanced. A playable browser UI exists**, with the room pictures and th
 | Computer players | Greedy and search (MCTS) bots, built for balance testing |
 | Balance | Measured by bots only; under the new tube rule (`fairness/tube-action.md`) |
 | Playable app | First version in `src/web/`: no server, everything runs in the browser. See below |
+| Hosting | `airtight.maybenull.com` on GitHub Pages: CI deploys every push to `main` that passes the checks. Setup: see Working notes |
 | Art, 3D, animation, sound | Rooms in Blender, all orientations (`design/rooms/`). 2D marks (type colours, icons, textures, bonus and penalty marks) in `design/marks/` (see its README). Both are in the UI. The rest **not started** |
 | Multiplayer | Pass one device around, and bots (easy, normal, hard). Online: **not started** |
 
@@ -165,6 +166,8 @@ Candidates for another point: Salvaged Booster Block and Condemned Grain Silo (s
 ## Working notes
 
 - Checks: `pnpm typecheck`, `pnpm test`, `pnpm build`. CI (`.github/workflows/ci.yml`) runs them on pull requests and pushes to `main`.
+- Hosting setup (done 2027-01-02): in this repo's Settings > Pages, source "GitHub Actions" and custom domain `airtight.maybenull.com`; at Namecheap,
+  a CNAME record `airtight` to `griffonn.github.io`. The main site (`griffonn/maybenull.com`) redirects `/airtight/` there.
 - Use the search bot (MCTS) for balance decisions. Compare rules on the same deals, and do not draw causes from
   comparing long games with short ones: length depends on how a game went.
 - The owner decides rule changes. Reply in English, plainly and briefly, and push back where something seems wrong.
