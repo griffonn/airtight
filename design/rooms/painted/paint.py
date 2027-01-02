@@ -32,7 +32,8 @@ Never show the outside of a wall. Light comes from the lamps in the room, not fr
 
 Keep EXACTLY as in the picture, at the same pixel positions:
 - the outline of the room, the light top edge of the walls, the line where walls and floor meet, the framing, the dark empty background;
-- every sliding door (dark, with white posts and a cyan line), its position, size and shape, and the floor right in front of it free;
+- every sliding door: an opening IN the leaning wall, below its light top edge, narrower at the floor, with a slim frame, a dark leaf with a cyan line, and a cyan
+  light strip in the top edge above it. Its position, size and shape stay, nothing overlaps it, and the floor right in front of it is free;
 - the scale: a door is just wide enough for one person, size all things by that;
 - any engine nozzles outside the walls.
 Put the things on and along the walls and in the corners. {middle}
@@ -104,18 +105,23 @@ def brief(room):
 
 
 def paint(room):
+    im = Image.open(f"{out}/top/{room['id']}.png").convert('RGBA')
+    _, (W, H) = frame(im.width + 40, im.height + 40)
+    guide = Image.new('RGB', (W, H), BACK)
+    guide.paste(im, ((W - im.width) // 2, (H - im.height) // 2), im)
+    send(room['id'], guide, STYLE.format(colour=COLOUR[room['type']], middle=MIDDLE[bool(room.get('icons')) or room['id'].startswith('corridor')]) + brief(room))
+
+
+def send(key, guide, text):
+    """One paid picture from a picture and words, in the guide's framing."""
     global running
-    key = room['id']
     with lock:
         if spent() + (running + 1) * RESERVE > LIMIT:
             return print(key, 'skipped: budget')
         running += 1
     try:
-        im = Image.open(f'{out}/top/{key}.png').convert('RGBA')
-        ratio, (W, H) = frame(im.width + 40, im.height + 40)
-        guide = Image.new('RGB', (W, H), BACK)
-        guide.paste(im, ((W - im.width) // 2, (H - im.height) // 2), im)
-        text = STYLE.format(colour=COLOUR[room['type']], middle=MIDDLE[bool(room.get('icons')) or room['id'].startswith('corridor')]) + brief(room)
+        W, H = guide.size
+        ratio, _ = frame(W, H)
         # As sharp as the guide is enough.
         body = {'contents': [{'parts': [inline(guide), {'text': text}]}],
                 'generationConfig': {'responseModalities': ['IMAGE'], 'imageConfig': {'aspectRatio': ratio, 'imageSize': '1K' if W * H < 1.1e6 else '2K'}}}

@@ -25,9 +25,14 @@ docking tubes and soft, rounded shapes ("I prefer straight lines"). Proposed:
   walls from the plan, so all walls join alike, and the nozzles too where the painting has no flame.
 - Done: the hub, 3 corridors and all 64 rooms that are not triangles. Cracked Cupola is an old trial in a shape that goes away.
   Five were painted twice, with a wish in `wishes.json`. The 11 triangles wait for their shapes.
+- **Doors are being changed.** The owner: some look stuck on. They were plates drawn over the wall, too wide for its corners. New: an opening
+  in the wall that narrows as the wall leans, with a cyan strip in the wall's top edge (`top.py`). `retouch.py` puts it into a finished painting
+  and has only the doors painted in. Done: Timeshare Duplex, Bottle Rocket, Overbooked Barracks, Bulk-Discount Bunkhouse
+  (`doors-before-after.jpg`, `doors-joined.jpg`). The other 64 pictures wait for the owner's yes (about $3.70). Until then they still have the
+  old doors, `check.py` reports them, and `top-rooms.jpg` and the two stations show the old doors.
 - Then: make the pictures for the game; take the depth pictures out of `src/web/art/`; draw the rooms with round or slanted walls also in
   their exact cells (`-fit`), for when neighbours are close; keep marks off the one big thing where possible.
-- Spent so far: about $8.82 in all, and perhaps a few calls that were cut off. `paint.py` stops at `LIMIT`.
+- Spent so far: about $9.04 in all, and perhaps a few calls that were cut off. `paint.py` stops at `LIMIT`.
 
 Everything below is about the **earlier, slanted view**: 41 paintings in `raw/`, plans by `guide.py`, pictures by `finish.py`. It can go
 once the new view is decided. `paint.py` no longer paints it.

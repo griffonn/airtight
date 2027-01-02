@@ -75,10 +75,15 @@ def draw(room):
         mx, my = S.hatch_mid((hx, hy, side))
         loc = lambda u, v: (mx - dx * v - dy * u, my - dy * v + dx * u)          # u along the wall, v into the room
         shape = lambda a, b, v0, v1: [loc(-a, v0), loc(a, v0), loc(b, v1), loc(-b, v1)]
-        for ps, c in ((shape(.33, .31, 0, FOOT + .015), '#e6e9ef'), (shape(.25, .235, .035, FOOT + .015), '#39435a'),
-                      (shape(.24, .24, .0, .035), '#4fe3ff'), (shape(.23, .23, FOOT + .03, FOOT + .06), '#4fe3ff')):
-            area(ps, c); line(ps + ps[:1], .01)
-        line([loc(0, .05), loc(0, .13), loc(.06, .2), loc(.06, FOOT)], .022, '#4fe3ff')
+        # An opening in the wall, not a plate on it: the top edge of the wall runs on above it, and it narrows towards the floor as the
+        # wall leans, so that it fits between two corners even in a room one cell wide.
+        wide = lambda v, a: a - v / 3                            # the slant of everything upright in the wall
+        slab = lambda a, v0, v1: shape(wide(v0, a), wide(v1, a), v0, v1)
+        steel, dark = mix(fill, '#eef1f6', .62), '#39435a'
+        for ps, c in ((slab(.31, RIM, FOOT), steel), (slab(.265, RIM + .025, FOOT), mix(dark, ink, .6)), (slab(.25, RIM + .05, FOOT - .012), dark),
+                      (shape(.2, .2, .02, RIM - .018), '#4fe3ff')):
+            area(ps, c); line(ps + ps[:1], .009)
+        line([loc(0, RIM + .05), loc(0, .17), loc(.035, .22), loc(.035, FOOT - .012)], .016, '#4fe3ff')
     return im.resize((im.width // SS, im.height // SS), Image.LANCZOS), -x0 * PX, -y0 * PX
 
 
