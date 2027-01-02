@@ -6,9 +6,15 @@ and a painting can be turned without looking wrong. The marks are put on afterwa
 **Points and type are one badge, always in the top left** (the owner's wish): as near to the corner as doors and slanted walls allow. The
 bonus or penalty lies near the middle. Checked for all 270 pictures: all marks fit; in two tiny rooms they cover a bit of a door.
 
-**Proposal for the 11 triangles (`triangles.png`, waits for the owner's yes):** a true 45 degree triangle inside the room's own cells,
-with a docking tube from each door to the floor (an airlock with a side door where the door is over a sharp corner). So they never
-bulge out, and need no second `-fit` picture. The test painting of Cracked Cupola still has the older, wider shape.
+**The 11 triangles: proposal, waits for the owner's yes (`soft/soft.png`).** The owner rejected true 45 degree triangles with docking tubes
+(still in `top.py`: `triangle`, `tubes`; take them out). Two agents then agreed on soft shapes on the same cells and doors:
+- beside doors a corner takes .17 along the door and at most .45 along the side; other outer corners .25 to .45, different per room (a few
+  larger); at least .30 of every cell edge stays straight, so that neighbours visibly touch;
+- the inner corners of the steps are curves (.17 to .60), at most .23 cell outside the room's own cells. So these rooms are drawn under
+  all others, and need no second `-fit` picture;
+- new cells are not worth it: in 240 bot stations 74% of triangles have every door connected (straight rooms 60%), and blocks instead
+  hardly changed play. Weak points: Two-Stroke Wonder still looks like a T, and round corners leave small dark specks between rooms.
+- `soft/joint.py` draws it, with the corners per room (a sketch, with paths of the machine it was made on).
 
 - `top.py` draws the plans, all in a few seconds, without Blender. `paint.py` paints over them (about $0.06 each) into `top/`.
   `station.py` joins four rooms as a test; its `cut` and `marks` are the start of what makes the game's pictures.

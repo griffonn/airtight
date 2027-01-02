@@ -102,7 +102,7 @@ rendered rooms empty and too plastic. Decided: Nano Banana 3 paints every room o
 unique features from the room's name; one painting per room, turned as it is. 41 rooms were painted in the slanted view of the rendered
 ones; then the owner had a better idea: **seen from straight above, all walls leaning outwards**, so that nothing is covered and turned
 rooms look right. Points and type become one badge, always upright in the top left. Four rooms tested, works well.
-Proposed for triangles, not decided: true 45 degree triangles inside their cells, with docking tubes to the doors (`triangles.png` there). Ask before painting the rest, as it costs money.
+Triangles: tubes to the doors were rejected; proposed are soft shapes on the same cells (`painted/soft/soft.png`), not decided.
 
 If the deck changes, the pictures of the changed rooms must be made again (about 25 minutes for all, on 4 cores).
 
