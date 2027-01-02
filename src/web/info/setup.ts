@@ -1,4 +1,5 @@
 import './info.css';
+import { pictureUrl } from '../art/pictures.ts';
 import { createGame, type SavedGame } from '../core/game.ts';
 import { escapeHtml, SEAT_COLOURS } from '../core/text.ts';
 import { myName, setMyName } from '../core/storage.ts';
@@ -13,6 +14,14 @@ const defaultName = (i: number, kind: SeatKind) =>
   kind !== 'human' ? `${BOT_NAMES[i]} (bot)` : i === 0 ? 'You' : `Player ${i + 1}`;
 const isDefaultName = (name: string, i: number) => KINDS.some(([kind]) => defaultName(i, kind) === name);
 const randomSeed = () => Math.floor(Math.random() * 1_000_000_000);
+
+/** The game's name between two pairs of connected hatches. */
+export const wordmark = () => '<h1 class="wordmark"><i></i><span>Airtight</span><i></i></h1>';
+
+/** Rooms drifting behind the start screen. */
+const scene = () => `<div class="scene" aria-hidden="true">${
+  ['overgrown-atrium-0', 'hub-0', 'porthole-rotunda-0', 'big-bad-backfire-0', 'oval-mushroom-orbit-0', 'bargain-bin-tokamak-0']
+    .map((key) => `<img src="${pictureUrl(key)}" alt="">`).join('')}</div>`;
 
 let rematch: Setup['seats'] | null = null;
 /** The next showSetup starts a fresh game with these seats straight away (call just before ui.quit()). */
@@ -55,27 +64,31 @@ export function showSetup(el: HTMLElement, saved: SavedGame | null, { start, res
   ]).map((s) => ({ ...s }));
   let seed = '';
 
-  el.innerHTML = `<main class="setup">
-    <h1>Airtight</h1>
-    <p class="dim">Build a space station out of rooms. 2–4 players, on one device or online.</p>
-    <p><button type="button" data-help>How to play</button></p>
-    ${saved && !info ? '<section class="box"><p role="alert">Your saved game can’t be continued: it was made under older rules (buying a corridor now takes your action), or it is damaged. Starting a new game replaces it.</p></section>' : ''}
-    ${info ? `<section class="box"><button type="button" class="${info.over ? '' : 'primary'}" data-resume>${info.over ? 'Look at the last game' : 'Continue saved game'}</button>
+  el.innerHTML = `<main class="setup title">
+    <header>
+      ${wordmark()}
+      <p class="tagline">Build a space station, room by room.</p>
+      <button type="button" class="link" data-help>How to play</button>
+    </header>
+    ${scene()}
+    ${saved && !info ? '<section class="box"><p role="alert">Your saved game can’t be continued (older rules, or damaged). A new game replaces it.</p></section>' : ''}
+    ${info ? `<section class="box resume"><button type="button" class="big${info.over ? '' : ' primary'}" data-resume>${info.over ? 'Look at the last game' : 'Continue'}</button>
       <span class="dim">${escapeHtml(info.text)}</span></section>` : ''}
-    <form class="box" data-online>
-      <h2>Play online with friends</h2>
-      <p><label>Your name <input name="me" value="${escapeHtml(myName())}" maxlength="16" required autocomplete="nickname"></label>
-        <button type="submit">Create an invite link</button></p>
-      <p class="dim">Your browsers connect directly to each other, so players can see each other's internet address.</p>
-    </form>
     <form class="box" data-local>
-      <h2>New game on this device</h2>
+      <h2>${info && !info.over ? 'New game' : 'Play on this device'}</h2>
       <div class="seats"></div>
-      <p><button type="button" data-add>+ Add player</button></p>
-      <p class="dim" data-note></p>
-      <details><summary>Repeat a deal</summary><p><label>Seed (optional) <input name="seed" inputmode="numeric" pattern="[0-9]{0,9}" maxlength="9" placeholder="random" title="Up to 9 digits. The same seed gives the same deal."></label></p></details>
-      <p><button type="submit" class="${info && !info.over ? '' : 'primary'}">Start</button>
-        ${info && !info.over ? '<span class="dim">Replaces the saved game.</span>' : ''}</p>
+      <p class="dim note" data-note></p>
+      <p class="row"><button type="submit" class="big${info && !info.over ? '' : ' primary'}"${
+        info && !info.over ? ' title="Replaces the saved game"' : ''}>Start</button>
+        <button type="button" data-add>+ Player</button></p>
+      ${info && !info.over ? '<p class="dim">Start replaces the saved game.</p>' : ''}
+      <details><summary>Repeat a deal</summary><p><label>Seed <input name="seed" inputmode="numeric" pattern="[0-9]{0,9}" maxlength="9" placeholder="random" title="Up to 9 digits. The same seed gives the same deal."></label></p></details>
+    </form>
+    <form class="box" data-online>
+      <h2>Play online</h2>
+      <p class="row"><input name="me" value="${escapeHtml(myName())}" maxlength="16" required autocomplete="nickname" placeholder="Your name" aria-label="Your name">
+        <button type="button" data-invite>Invite friends</button></p>
+      <p class="fine">Players connect directly, so they can see each other's internet address.</p>
     </form>
   </main>`;
 
@@ -97,13 +110,15 @@ export function showSetup(el: HTMLElement, saved: SavedGame | null, { start, res
   function note(): void {
     const humans = seats.filter((s) => s.kind === 'human').length;
     q('[data-note]').textContent = [
-      humans === 0 ? 'Only bots: you just watch.' : humans > 1 ? 'Pass the device around: you are asked to hand over before secret tags.' : '',
-      seats.some((s) => s.kind === 'hard') ? 'Hard bots may think for a few seconds.' : '',
+      humans === 0 ? 'Only bots: you just watch.' : humans > 1 ? 'Pass the device around for secret tags.' : '',
+      seats.some((s) => s.kind === 'hard') ? 'Hard bots think for a few seconds.' : '',
     ].join(' ').trim();
   }
 
   renderSeats();
 
+  // Not a submit button, so that Start stays the form button that is found last; Enter in the name still submits.
+  q('[data-invite]').addEventListener('click', () => q<HTMLFormElement>('[data-online]').requestSubmit());
   q<HTMLFormElement>('[data-online]').addEventListener('submit', (e) => {
     e.preventDefault();
     const name = q<HTMLInputElement>('[name=me]').value.trim();

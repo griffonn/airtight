@@ -1,11 +1,13 @@
-/** Right column: players, contracts, demand and the log; also the final score overlay. */
+/** Right column: players, contracts and demand, with the log behind a button; also the final score overlay. */
 import './info.css';
 import { CONTRACT_TEXT, escapeHtml, SCORE_PARTS, SEAT_COLOURS, TYPE_NAMES } from '../core/text.ts';
 import type { LogEntry, Snapshot } from '../core/types.ts';
 import type { Config } from '../../engine/types.ts';
 import type { Mount } from '../core/ui.ts';
+import { events } from '../fx/events.ts';
+import { animate, COIN_MS, countTo, EASE_SPRING } from '../fx/motion.ts';
 import {
-  bountyMark, coinMark, contractMark, demandMark, scoreMark, sealIcon, tomatoMark, tubeMark, typeIcon, typeLabel,
+  bountyMark, coinMark, contractMark, demandMark, scoreMark, sealIcon, tomatoMark, tubeMark, typeIcon,
 } from '../marks/index.ts';
 import { showHelp } from './help.ts';
 import { roomsOf, type Rooms } from './model.ts';
@@ -13,9 +15,17 @@ import { showOver, winners } from './over.ts';
 import { requestRematch } from './setup.ts';
 
 const swatch = (seat: number) => `<span class="swatch" style="background:${SEAT_COLOURS[seat]}"></span>`;
-/** One player's figure: underlined in their colour, boxed green when it counts. */
-const chip = (seat: number, text: string, done: boolean, name: string) =>
-  `<span class="chip${done ? ' done' : ''}" style="--seat:${SEAT_COLOURS[seat]}" title="${name}">${text}</span>`;
+
+const svg = (path: string) =>
+  `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="${path}"/></svg>`;
+const ICONS = {
+  log: svg('M3 4h3v3H3zM9 4h12v3H9zM3 10.500h3v3H3zM9 10.500h12v3H9zM3 17h3v3H3zM9 17h12v3H9z'),
+  scores: svg('M3 11h5v10H3zM9.500 3h5v18h-5zM16 8h5v13h-5z'),
+  leave: svg('M4 3h10v5h-3V6H7v12h4v-2h3v5H4zM15 7l6 5-6 5v-3.500H9v-3h6z'),
+};
+const icon = (act: string, label: string, content: string, more = '') =>
+  `<button class="icon" data-act="${act}" title="${label}" aria-label="${label}"${more}>${content}</button>`;
+
 /** The log's entry with marks beside the room type, sealing bonus, bounty and contract it names. */
 function entryHtml({ text }: LogEntry, config: Config): string {
   let html = escapeHtml(text);
@@ -28,20 +38,38 @@ function entryHtml({ text }: LogEntry, config: Config): string {
   return html.replace(/(\d+) bounty/, `${bountyMark({ size: 12, hidden: true })} $1 bounty`);
 }
 
+/** `type:seat` for everyone who would score a demanded type now. */
+function leaders(snap: Snapshot, rooms: readonly Rooms[]): string[] {
+  return snap.demand.flatMap((type) => {
+    const most = Math.max(1, ...rooms.map((r) => r.types[type]!));
+    return rooms.flatMap((r, seat) => (r.types[type] === most ? [`${type}:${seat}`] : []));
+  });
+}
+
+const roomsBySeat = (snap: Snapshot) => snap.view.players.map((_, seat) => roomsOf(snap, seat));
+
 export const mountInfo: Mount = (el, ui) => {
   const { game, selection } = ui;
   el.innerHTML = `<div class="info">
     <div class="bar">
-      <button data-act="help">How to play</button>
-      <button data-act="scores" hidden>Scores</button>
-      <button data-act="quit">New / quit</button>
+      ${icon('help', 'How to play', '<b aria-hidden="true">?</b>')}
+      ${icon('log', 'Log', ICONS.log, ' aria-expanded="false"')}
+      ${icon('scores', 'Scores', ICONS.scores, ' hidden')}
+      ${icon('quit', 'New / quit', ICONS.leave)}
     </div>
-    <div class="top"><div class="players"></div><div class="goals"></div></div>
-    <h3>Log <span class="dim">(newest first)</span></h3>
-    <div class="log"></div>
+    <div class="top">
+      <div class="roster"><div class="frame" aria-hidden="true" hidden></div><div class="players"></div></div>
+      <div class="goals"></div>
+    </div>
+    <section class="drawer" aria-label="Log, newest first" hidden>
+      <header><b>Log</b>${icon('log', 'Close the log', '✕')}</header>
+      <div class="log"></div>
+    </section>
   </div>`;
   const q = <T extends HTMLElement = HTMLElement>(sel: string) => el.querySelector<T>(sel)!;
   const root = q('.info');
+  const drawer = q('.drawer');
+  const logButton = q('.bar [data-act="log"]');
   /** Seats whose score breakdown is open. */
   const open = new Set<number>();
   const written = new Map<string, string>();
@@ -59,54 +87,63 @@ export const mountInfo: Mount = (el, ui) => {
     const { view, actor } = snap;
     const player = view.players[seat]!;
     const score = snap.scores[seat]!;
-    const position = view.order.indexOf(seat);
-    let status = '';
-    if (view.phase === 0) status = snap.tagged[seat] ? 'tags done' : seat === actor || snap.waiting === 'remote' ? 'tagging' : '';
-    else if (view.phase === 1) status = seat === actor ? 'playing' : position < view.order.indexOf(actor) ? 'has played' : 'to play';
-    else status = winners(snap).includes(seat) ? 'winner ★' : '';
-    const kind = snap.setup.seats[seat]!.kind;
+    const { name, kind } = snap.setup.seats[seat]!;
+    let state = '';
+    if (view.phase === 0) state = snap.tagged[seat] ? 'Tags done' : '';
+    else if (view.phase === 1) state = view.order.indexOf(seat) < view.order.indexOf(actor) ? 'Has played' : '';
+    else state = winners(snap).includes(seat) ? 'Winner' : '';
+    const parts = SCORE_PARTS.filter(([key]) => score[key] !== 0);
     return `<div class="card${seat === actor ? ' acting' : ''}${seat === shown ? ' shown' : ''}" style="--seat:${SEAT_COLOURS[seat]}">
-      <button class="who" data-act="station" data-seat="${seat}" title="Show this station">
-        ${swatch(seat)} <b>${escapeHtml(snap.setup.seats[seat]!.name)}</b>${kind === 'human' ? '' : ` <span class="dim">${kind}</span>`}
-        <span class="status">${status}</span>
+      <button class="who" data-act="station" data-seat="${seat}" title="Show this station${kind === 'human' ? '' : ` (${kind} bot)`}"${
+        seat === shown ? ' aria-current="true"' : ''}>
+        <span class="name">${swatch(seat)}<b>${escapeHtml(name)}</b>${state
+          ? `<span class="state" role="img" title="${state}" aria-label="${state}">${state === 'Winner' ? '★' : '✓'}</span>` : ''}</span>
+        <span class="stats">
+          <span title="Coins">${coinMark()} <b data-fx="coins:${seat}">${player.coins}</b></span>
+          <span title="${rooms.airtight} airtight of ${rooms.count} room${rooms.count === 1 ? '' : 's'}"><i class="tick">✓</i> ${rooms.airtight}/${rooms.count}</span>
+          ${player.tomatoes ? `<span title="Tomatoes, 1 point each">${tomatoMark()} ${player.tomatoes}</span>` : ''}
+          ${player.freeTubes ? `<span title="Free corridors">${tubeMark({ title: 'Free corridors' })} ${player.freeTubes}</span>` : ''}
+        </span>
       </button>
-      <div class="stats">
-        <span title="Coins">${coinMark()} <b>${player.coins}</b></span>
-        <button class="score" data-act="breakdown" data-seat="${seat}" aria-expanded="${open.has(seat)}" title="Score if the game ended now"><b>${score.total}</b> points ${open.has(seat) ? '▾' : '▸'}</button>
-        <span title="${rooms.airtight} of them airtight">${rooms.count} room${rooms.count === 1 ? '' : 's'} (${rooms.airtight} airtight)</span>
-        ${player.freeTubes ? `<span title="Free corridors">${tubeMark({ hidden: true })} ${player.freeTubes} free corridor${player.freeTubes > 1 ? 's' : ''}</span>` : ''}
-        ${player.tomatoes ? `<span title="Tomatoes, 1 point each">${tomatoMark()} ${player.tomatoes}</span>` : ''}
-      </div>
-      ${open.has(seat) ? `<table class="breakdown"><caption class="dim">If the game ended now</caption>${SCORE_PARTS.map(([key, label]) =>
-        `<tr><th>${scoreMark(key, { size: 12 })} ${label}</th><td>${score[key]}</td></tr>`).join('')}</table>` : ''}
+      <button class="score" data-act="breakdown" data-seat="${seat}" aria-expanded="${open.has(seat)}" title="Points if the game ended now"><b data-fx="score:${seat}">${score.total}</b><small>points</small></button>
+      ${open.has(seat) ? `<table class="breakdown">${parts.map(([key, label]) =>
+        `<tr><th>${scoreMark(key, { size: 12 })} ${label}</th><td>${score[key]}</td></tr>`).join('') || '<tr><th class="dim">No points yet</th></tr>'}</table>` : ''}
     </div>`;
   }
 
   function goals(snap: Snapshot, rooms: readonly Rooms[]): string {
     const { config, view, setup } = snap;
     const names = setup.seats.map((s) => escapeHtml(s.name));
-    const progress = (contract: number, seat: number): string => {
+    /** How far a seat is; null where there is no count. */
+    const progress = (contract: number, seat: number): [number, number] | null => {
       const r = rooms[seat]!;
-      return [`${r.types.filter(Boolean).length}/5`, `${r.group}/3`, `${r.airtight}/7`, '', `${r.hug}/4`][contract]!;
+      return ([[r.types.filter(Boolean).length, 5], [r.group, 3], [r.airtight, 7], null, [r.hug, 4]] as const)[contract] as [number, number] | null;
     };
     const contracts = snap.contracts.map((contract, i) => {
       const taken = view.players.some((p) => p.contractPoints[i]);
-      const people = view.players.map((p, seat) => {
+      const race = view.players.map((p, seat) => {
         const points = p.contractPoints[i];
-        const state = points ? `✓ +${points}` : progress(contract, seat);
-        return state ? chip(seat, state, !!points, names[seat]!) : '';
+        const at = progress(contract, seat);
+        const text = points ? `✓ +${points}` : at ? `${at[0]}/${at[1]}` : '–';
+        const part = points ? 1 : at ? Math.min(1, at[0] / at[1]) : 0;
+        return `<span class="run${points ? ' done' : ''}" style="--seat:${SEAT_COLOURS[seat]}" title="${names[seat]}: ${
+          points ? `done, +${points}` : at ? `${at[0]} of ${at[1]}` : 'not yet'}"><b>${text}</b><i><i style="transform:scaleX(${part})"></i></i></span>`;
       }).join('');
-      const { name, text } = CONTRACT_TEXT[contract]!;
-      return `<li><div class="line">${contractMark({ hidden: true })}<b>${name}</b> <span class="dim">+${taken ? config.contractLater : config.contractFirst}${
-        taken ? '' : ' first'}</span><span class="chips">${people}</span></div><div class="small">${text}</div></li>`;
+      const { name, short, text } = CONTRACT_TEXT[contract]!;
+      const points = taken ? config.contractLater : config.contractFirst;
+      return `<li data-fx="contract:${i}" title="${name}: ${text}">
+        <div class="line"><span class="rule">${short}</span><span class="badge" title="${
+          taken ? `+${points} for everyone who completes it from now on` : `+${points} for the first to complete it, +${config.contractLater} later`}">+${points}</span></div>
+        <div class="race">${race}</div></li>`;
     }).join('');
-    const demand = snap.demand.map((type) => {
-      const most = Math.max(1, ...rooms.map((r) => r.types[type]!));
-      return `<li class="line">${typeLabel(type)}<span class="chips">${rooms.map((r, seat) =>
-        chip(seat, String(r.types[type]), r.types[type] === most, names[seat]!)).join('')}</span></li>`;
-    }).join('');
-    return `<h3>Contracts</h3><ul>${contracts}</ul>
-      <h3>${demandMark({ hidden: true })} In demand <span class="dim">(+${config.demandPoints} for the most rooms)</span></h3><ul>${demand}</ul>`;
+    const lead = new Set(leaders(snap, rooms));
+    const demand = snap.demand.map((type) => `<li title="${TYPE_NAMES[type]} rooms">${typeIcon(type, { size: 18 })}${rooms.map((r, seat) =>
+      `<span class="count${lead.has(`${type}:${seat}`) ? ' lead' : ''}" data-demand="${type}:${seat}" style="--seat:${SEAT_COLOURS[seat]}" title="${
+        names[seat]}: ${r.types[type]} ${TYPE_NAMES[type]}">${r.types[type]}</span>`).join('')}</li>`).join('');
+    const demandTitle = `At game end, +${config.demandPoints} for the most rooms of each of these types (ties all score)`;
+    return `<h3>${contractMark({ size: 13, hidden: true })} Contracts</h3><ul class="contracts">${contracts}</ul>
+      <h3 title="${demandTitle}">${demandMark({ size: 13, hidden: true })} In demand <span class="badge">+${config.demandPoints}</span></h3>
+      <ul class="demand">${demand}</ul>`;
   }
 
   function log(snap: Snapshot): string {
@@ -125,6 +162,18 @@ export const mountInfo: Mount = (el, ui) => {
     return html;
   }
 
+  /** `keys`: asked for from the keyboard, so focus follows. */
+  function showLog(show: boolean, keys: boolean): void {
+    if (show === !drawer.hidden) return;
+    drawer.hidden = !show;
+    logButton.setAttribute('aria-expanded', `${show}`);
+    if (show) {
+      q('.log').scrollTop = 0;
+      animate(drawer, [{ opacity: 0, transform: 'translateX(24px)' }, { opacity: 1, transform: 'none' }], { duration: 200 });
+      if (keys) drawer.querySelector('button')!.focus();
+    } else if (keys) logButton.focus();
+  }
+
   function showScores(snap: Snapshot): void {
     if (el.querySelector('dialog')) return;
     if (ui.online) {
@@ -137,13 +186,24 @@ export const mountInfo: Mount = (el, ui) => {
     }, () => ui.quit());
   }
 
+  /** The acting player's light. It is not redrawn with the cards, so it can glide from one to the next. */
+  function light(): void {
+    const frame = q('.frame');
+    const card = el.querySelector<HTMLElement>('.card.acting');
+    frame.hidden = !card;
+    if (!card) return;
+    frame.style.transform = `translateY(${card.offsetTop}px)`;
+    frame.style.height = `${card.offsetHeight}px`;
+  }
+
   function render(): void {
     const snap = game.snapshot();
-    const rooms = snap.view.players.map((_, seat) => roomsOf(snap, seat));
+    const rooms = roomsBySeat(snap);
     const shown = selection.get().station ?? snap.shown;
     write('.players', rooms.map((r, seat) => playerCard(snap, seat, r, shown)).join(''));
     write('.goals', goals(snap, rooms));
     write('.log', log(snap));
+    light();
     if (snap.log.length !== logLength) {
       logLength = snap.log.length;
       q('.log').scrollTop = 0;
@@ -156,12 +216,71 @@ export const mountInfo: Mount = (el, ui) => {
     }
   }
 
+  /** A short-lived element over `target`, outside what gets redrawn. */
+  function overlay(target: Element, className: string, frames: Keyframe[], options: KeyframeAnimationOptions, text = ''): void {
+    const box = target.getBoundingClientRect();
+    const base = root.getBoundingClientRect();
+    const span = document.createElement('span');
+    span.className = className;
+    span.textContent = text;
+    span.setAttribute('aria-hidden', 'true');
+    Object.assign(span.style, {
+      left: `${box.left - base.left}px`, top: `${box.top - base.top}px`, width: `${box.width}px`, height: `${box.height}px`,
+    });
+    root.append(span);
+    const animation = animate(span, frames, { fill: 'both', ...options });
+    if (animation) animation.onfinish = animation.oncancel = () => span.remove();
+    else span.remove();
+  }
+
+  /** Counts a changed number from its old value and flashes it green or red. */
+  function change(anchor: string, from: number, to: number, delay: number, rise: boolean): void {
+    const number = el.querySelector<HTMLElement>(`[data-fx="${anchor}"]`);
+    if (!number || from === to) return;
+    countTo(number, from, to, delay);
+    animate(number, [{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }],
+      { duration: 500, delay, easing: EASE_SPRING });
+    overlay(number, `flash ${to > from ? 'up' : 'down'}`, [{ opacity: 0 }, { opacity: .55 }, { opacity: 0 }], { duration: 700, delay });
+    if (!rise) return;
+    overlay(number, `gain ${to > from ? 'up' : 'down'}`, [
+      // Beside the number, so that both can be read.
+      { opacity: 0, transform: 'translate(-100%, 6px)' }, { opacity: 1, transform: 'translate(-110%, -4px)', offset: .25 },
+      { opacity: 1, transform: 'translate(-110%, -8px)', offset: .7 }, { opacity: 0, transform: 'translate(-110%, -20px)' },
+    ], { duration: 1300, delay }, to > from ? `+${to - from}` : `−${from - to}`);
+  }
+
+  function effects(before: Snapshot, after: Snapshot): void {
+    const happened = events(before, after);
+    if (!happened.length) return;
+    const delay = happened.some((e) => e.kind === 'coins') ? COIN_MS : 0;
+    after.view.players.forEach((player, seat) => {
+      change(`coins:${seat}`, before.view.players[seat]!.coins, player.coins, delay, false);
+      change(`score:${seat}`, before.scores[seat]!.total, after.scores[seat]!.total, delay, true);
+    });
+    for (const event of happened) {
+      if (event.kind !== 'contract') continue;
+      const item = el.querySelector(`[data-fx="contract:${event.contract}"]`);
+      if (!item) continue;
+      animate(item, [{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }], { duration: 600, easing: EASE_SPRING });
+      overlay(item, 'lit', [{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 1, offset: .6 }, { opacity: 0 }], { duration: 1600 });
+    }
+    const led = new Set(leaders(before, roomsBySeat(before)));
+    for (const key of leaders(after, roomsBySeat(after))) {
+      if (!led.has(key)) {
+        animate(el.querySelector(`[data-demand="${key}"]`), [{ transform: 'scale(1)' }, { transform: 'scale(1.6)' }, { transform: 'scale(1)' }],
+          { duration: 500, easing: EASE_SPRING });
+      }
+    }
+  }
+
   function click(event: Event): void {
     const button = (event.target as HTMLElement).closest<HTMLElement>('[data-act]');
     if (!button) return;
     const seat = Number(button.dataset.seat);
     const act = button.dataset.act;
+    const keys = (event as MouseEvent).detail === 0;
     if (act === 'help') showHelp(root);
+    else if (act === 'log') showLog(!!drawer.hidden, keys);
     else if (act === 'scores') showScores(game.snapshot());
     else if (act === 'quit') {
       if (game.snapshot().waiting === 'over'
@@ -176,13 +295,29 @@ export const mountInfo: Mount = (el, ui) => {
     }
   }
 
+  function escape(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' || drawer.hidden) return;
+    event.stopPropagation();
+    showLog(false, true);
+  }
+
+  let last = game.snapshot();
   el.addEventListener('click', click);
-  const offGame = game.subscribe(render);
+  drawer.addEventListener('keydown', escape);
+  const offGame = game.subscribe(() => {
+    const before = last;
+    last = game.snapshot();
+    render();
+    effects(before, last);
+  });
   const offSelection = selection.subscribe(render);
+  const resized = new ResizeObserver(light);
+  resized.observe(q('.players'));
   render();
   return () => {
     offGame();
     offSelection();
+    resized.disconnect();
     el.removeEventListener('click', click);
     el.innerHTML = '';
   };

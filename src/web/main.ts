@@ -8,6 +8,8 @@ import { connectTrystero } from './core/trystero.ts';
 import type { Game, Setup } from './core/types.ts';
 import type { UI } from './core/ui.ts';
 import { createWorkerRunner } from './core/worker-runner.ts';
+import { mountFx } from './fx/index.ts';
+import { showStars } from './fx/stars.ts';
 import { mountBoard } from './board/index.ts';
 import { mountPlay } from './play/index.ts';
 import { mountInfo } from './info/index.ts';
@@ -15,6 +17,9 @@ import { mountLobby, mountNotice, showJoin } from './info/online.ts';
 import { showSetup } from './info/setup.ts';
 
 const root = document.querySelector<HTMLElement>('#app')!;
+/** Slow enough to follow a bot's room to its station. */
+const BOT_DELAY = 1100;
+showStars();
 
 function menu(): void {
   const code = codeFrom(location.hash);
@@ -38,12 +43,19 @@ function menu(): void {
 /** Shows a game until the returned cleanup is called. */
 function table(game: Game, quit: () => void, session?: { session: Session; host: HostSession | null; retry: () => void }): () => void {
   root.innerHTML = '<div id="net" role="status" hidden></div><div id="table"><div id="play"></div><div id="board"></div><div id="info"></div></div>';
+  // A button left focused by the mouse would take Enter and space away from the game's shortcuts. Keys click with detail 0.
+  root.querySelector('#table')!.addEventListener('click', (event) => {
+    const button = (event.target as Element).closest<HTMLElement>('button,[role=button]');
+    if (event instanceof MouseEvent && event.detail > 0 && button && !button.closest('dialog')) button.blur();
+  }, true);
   const selection = createSelection();
   const ui: UI = {
     game, selection, quit,
     ...(session && { online: { again: session.host && (() => session.host!.start()) } }),
   };
   const cleanups: (() => void)[] = [];
+  // Subscribes before anything redraws, and once more after all of it has.
+  const fx = mountFx(root, ui);
   // What is held belongs to one turn.
   let turn = '';
   cleanups.push(game.subscribe(() => {
@@ -57,6 +69,7 @@ function table(game: Game, quit: () => void, session?: { session: Session; host:
   const part = (id: string) => root.querySelector<HTMLElement>(`#${id}`)!;
   if (session) cleanups.push(mountNotice(part('net'), session.session, session.host !== null, session.retry));
   cleanups.push(mountPlay(part('play'), ui), mountBoard(part('board'), ui), mountInfo(part('info'), ui));
+  cleanups.push(fx());
   return () => {
     for (const cleanup of cleanups) cleanup();
   };
@@ -67,7 +80,7 @@ function start(setup: Setup, saved?: SavedGame): void {
   const runner = createWorkerRunner();
   let game: Game;
   try {
-    game = createGame(setup, { bot: runner.run, save: store, actions: saved?.actions });
+    game = createGame(setup, { bot: runner.run, botDelay: BOT_DELAY, save: store, actions: saved?.actions });
   } catch {
     runner.close();
     clearSaved();
@@ -87,7 +100,7 @@ function host(code: string, saved?: SavedGame): void {
   let session: HostSession;
   try {
     session = hostSession({
-      connect: connectTrystero, version: RULES_VERSION, code, name: myName() || 'Host', bot: runner.run, save: store, saved,
+      connect: connectTrystero, version: RULES_VERSION, code, name: myName() || 'Host', bot: runner.run, botDelay: BOT_DELAY, save: store, saved,
     });
   } catch {
     runner.close();

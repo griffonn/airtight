@@ -157,9 +157,14 @@ export function pieceSvg(p: Placed, { def, hatches, tomatoes = 0, airtight = fal
   const cells = placedCells(p);
   const { kind } = p.piece;
   const grown = def?.type === 1 && airtight ? `${tomatoes}/${def.hatches.length + 1}` : '';
-  if (pictured) return `<g>${hatches.map(hatchSvg).join('')}${airtight ? sealedSvg(cells, grown) : ''}</g>`;
+  // Covers the piece's cells, so that other parts of the screen can find where it is.
+  const hit = `<path class="hit" d="${outline(cells)}"/>`;
+  if (pictured) {
+    const line = airtight && def ? `<path class="seal-line" d="${outline(cells)}" style="stroke:${TYPE_COLOURS[def.type]}"/>` : '';
+    return `<g>${hit}${line}${hatches.map(hatchSvg).join('')}${airtight ? sealedSvg(cells, grown) : ''}</g>`;
+  }
   const fill = def ? `style="fill:${TYPE_COLOURS[def.type]}"` : '';
-  let svg = cellsSvg(cells, `cell ${kind}`, fill);
+  let svg = hit + cellsSvg(cells, `cell ${kind}`, fill);
   if (kind === 'tube') {
     // Pipes from the middle of the tube's cells to each hatch.
     let d = '';
@@ -182,17 +187,35 @@ export function pieceSvg(p: Placed, { def, hatches, tomatoes = 0, airtight = fal
   return `<g>${svg}</g>`;
 }
 
-/** Marks a piece as just placed by its owner. Drawn over the whole station, so that no neighbour covers it. */
-export function latestSvg(p: Placed, badge: boolean): string {
+/** Marks a piece as just placed by its owner, in their colour. Drawn over the whole station, so that no neighbour covers it. */
+export function latestSvg(p: Placed, badge: boolean, colour: string): string {
   const d = outline(placedCells(p));
-  let svg = `<path class="latest-under" d="${d}"/><path class="latest-line" d="${d}"/>`;
+  let svg = `<path class="latest-under" d="${d}"/><path class="latest-line" d="${d}" style="stroke:${colour}"/>`;
   if (badge) {
     // On the piece's top edge, clear of its label.
     const x = (p.x + p.look.width / 2) * CELL;
     const y = p.y * CELL;
-    svg += `<rect x="${x - 24}" y="${y - 7}" width="48" height="14" rx="7"/>${text(x, y + 3.5, 'latest-name', 'LATEST')}`;
+    svg += `<rect x="${x - 19}" y="${y - 8}" width="38" height="16" rx="8" style="fill:${colour}"/>${text(x, y + 3.5, 'latest-name', 'NEW')}`;
   }
   return `<g class="latest">${svg}</g>`;
+}
+
+/** The soft light behind an open hatch. */
+export function haloSvg(h: Pick<HatchInfo, 'x' | 'y' | 'side'>): string {
+  const [mx, my] = edge(h.x, h.y, h.side);
+  const flat = h.side === 0 || h.side === 2;
+  return ([[34, 18, 0.1], [28, 12, 0.22]] as const).map(([long, thick, opacity]) => {
+    const w = flat ? long : thick, t = flat ? thick : long;
+    return `<rect class="halo" x="${mx - w / 2}" y="${my - t / 2}" width="${w}" height="${t}" rx="${thick / 2}" opacity="${opacity}"/>`;
+  }).join('');
+}
+
+/** Where a held piece may go: faint cells with a dot each, inside one glowing outline. */
+export function spotsSvg(cells: readonly Cell[]): string {
+  if (!cells.length) return '';
+  const d = outline(cells);
+  const dots = cells.map(([x, y]) => `<circle class="spot-dot" cx="${(x + 0.5) * CELL}" cy="${(y + 0.5) * CELL}" r="3.5"/>`).join('');
+  return `${cellsSvg(cells, 'spot')}${dots}<path class="spot-glow" d="${d}"/><path class="spot-edge" d="${d}"/>`;
 }
 
 /** A small picture of a shape in one orientation, for the orientation buttons. */
