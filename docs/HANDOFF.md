@@ -12,10 +12,10 @@ are well advanced. A playable browser UI exists**, with the room pictures and th
 | Rules engine | Works, in TypeScript. Not compiled to WASM |
 | Computer players | Greedy and search (MCTS) bots, built for balance testing |
 | Balance | Measured by bots only; under the new tube rule (`fairness/tube-action.md`) |
-| Playable app | First version in `src/web/`: no server, everything runs in the browser. See below |
+| Playable app | First version in `src/web/`: no server of our own, everything runs in the browser. See below |
 | Hosting | `airtight.maybenull.com` on GitHub Pages: CI deploys every push to `main` that passes the checks. Setup: see Working notes |
 | Art, 3D, animation, sound | Rooms in Blender, all orientations (`design/rooms/`). 2D marks (type colours, icons, textures, bonus and penalty marks) in `design/marks/` (see its README). Both are in the UI. The rest **not started** |
-| Multiplayer | Pass one device around, and bots (easy, normal, hard). Online: **not started** |
+| Multiplayer | Pass one device around, and bots (easy, normal, hard). Online with an invite link, browser to browser: works, not yet tried between real homes. See Online play |
 
 ## The game in brief
 
@@ -35,12 +35,12 @@ saved game is in `localStorage`. `pnpm dev` runs it; `pnpm build` writes static 
 
 | Part of `src/web/` | Does |
 |---|---|
-| `core/` | the contract (`types.ts`), the game controller (`game.ts`), bots, save, shared geometry and texts |
+| `core/` | the contract (`types.ts`), the game controller (`game.ts`), online play (`online.ts`, `session.ts`, `net.ts`, `trystero.ts`), bots, save, shared geometry and texts |
 | `art/` | the room pictures: which one each piece gets (`choose.ts`), loading and putting a station together (`pictures.ts`) |
 | `marks/` | the icons as HTML strings, with tooltips; the legend is on the rules screen |
 | `board/` | the station: placing, previews, zoom, marks on what a rival placed on their last building turn |
 | `play/` | shelf, price tags, turn actions, pass-the-device screen |
-| `info/` | setup, players, contracts, log, rules screen, end scores |
+| `info/` | setup, lobby and connection notices (`online.ts`), players, contracts, log, rules screen, end scores |
 
 The controller and the choice of pictures are covered by `test/web/`. The screens were checked only by scripted play and
 screenshots, on a desktop and at phone size.
@@ -55,6 +55,34 @@ Layout (`style.css` places the parts):
   otherwise covered only by what it cannot show: hatch states, the airtight tick, tomatoes, a rival's latest pieces.
 
 The owner asked for a user-friendly UI: plain prompts that say what to do now, and no keyboard hints on touch screens.
+
+## Online play
+
+For friends, browser to browser, without a server of our own. The owner decided that cheating is not a concern: guests get
+the seed, so they could work out the deck, and the host could see everything.
+
+- `core/online.ts`: one game. The host runs it and the bots; guests send moves and get the whole action list back after
+  every change, which also covers undo and reconnecting. Everyone tags at once; tags stay on the host until all people
+  have chosen.
+- `core/session.ts`: the people around it: lobby, seats, rematch, and giving guests their seat back (by a token kept in
+  their browser, or by name once the game runs).
+- `core/trystero.ts`: the connection (WebRTC, Trystero 0.27.1; public Nostr relays introduce the players). Loaded only for
+  online games. The link is `#join=` + 24 letters: 8 name the meeting place, 16 are its password.
+- **One connection per page load.** Entering a place again from the same page often found nobody on the public relays, so
+  "Try again" and "Leave" reload the page. The stand-in relay used for testing did not show this.
+- The host's save has the code and the seats. After a reload the host continues from the start screen, and guests whose
+  pages are still open return by themselves.
+- Both sides must have the same `RULES_VERSION`, a hash made in `vite.config.ts` of the engine, the rooms and the message
+  code. Other deploys do not disturb a running game.
+
+Checked by `test/web/online.test.ts` and `session.test.ts` (fake network), and by scripted browsers on one machine over the
+real public relays: three players, reloads on both sides, leaving and coming back, a second game, a rematch.
+
+Open:
+- Try it on real networks, above all phone data to home Wi-Fi. Some pairs cannot connect without a TURN relay, which needs
+  a small cloud function to hand out credentials. The player is told to try another network. Add one only if that is common.
+- A guest who never comes back blocks the game: nobody can hand their seat to a bot.
+- Nothing tells a player in another tab that it is their turn.
 
 ## Marks (art): in the UI, except the textures
 

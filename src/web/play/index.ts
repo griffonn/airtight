@@ -83,6 +83,7 @@ export const mountPlay: Mount = (el, ui) => {
       return `${won.join(' and ')} won with ${best} points. The Scores button has the breakdown.`;
     }
     if (waiting === 'bot') return 'Wait for your turn. News appears under the board.';
+    if (waiting === 'remote') return view.phase === 0 ? 'Your prices are in. They are revealed when everyone is ready.' : 'Wait for your turn. News appears under the board.';
     if (waiting === 'handoff') return 'Pass the device.';
     if (waiting === 'tags') return 'Give each room a secret price, using 1 to 5 once each.';
     if (selection.get().held) {
@@ -101,9 +102,11 @@ export const mountPlay: Mount = (el, ui) => {
 
   function banner(s: Snapshot): string {
     const { view, waiting, actor } = s;
-    const me = actor >= 0 && s.setup.seats[actor]!.name === 'You';
+    const me = actor >= 0 && actor === s.you;
+    const choosing = s.setup.seats.flatMap((seat, i) => (seat.kind === 'human' && !s.tagged[i] ? [who(s, i)] : []));
     const title = waiting === 'over' ? 'Game over'
-      : waiting === 'bot' ? `${who(s, actor)} is ${view.phase === 0 ? 'setting prices' : 'playing'}…`
+      : waiting === 'remote' && view.phase === 0 && choosing.length ? `Waiting for ${choosing.join(', ')} to set prices…`
+      : waiting === 'bot' || waiting === 'remote' ? `${who(s, actor)} is ${view.phase === 0 ? 'setting prices' : 'playing'}…`
         : waiting === 'tags' ? (me ? 'Set your prices' : `${who(s, actor)}: set your prices`)
           : me ? '<b style="color:' + SEAT_COLOURS[actor] + '">Your</b> turn' : `${who(s, actor)}'s turn`;
     const at = view.order.indexOf(actor);
@@ -133,7 +136,7 @@ export const mountPlay: Mount = (el, ui) => {
     const total = price.net < 0 ? `${mine ? 'You earn' : 'Earns'} ${-price.net}` : `Costs ${price.net}`;
     const short = price.net - s.view.players[seat]!.coins;
     // With one human it can only be them.
-    const forWhom = mine || s.setup.seats.filter((x) => x.kind === 'human').length === 1
+    const forWhom = mine || seat === s.you || s.setup.seats.filter((x) => x.kind === 'human').length === 1
       ? '' : ` <span class="dim">(for ${name(s, seat)})</span>`;
     return `<div class="play-price"><span><b class="play-cost">${total}</b>${price.affordable ? '' : ` <b class="bad">(${short} short)</b>`}
         <span class="dim">${parts}</span>${forWhom}</span>
@@ -211,7 +214,7 @@ export const mountPlay: Mount = (el, ui) => {
         </div></div>`;
     }
     if (s.waiting === 'bot') return '';
-    if (s.waiting === 'over') return '<div class="play-bar"><button class="primary" data-do="quit">New game</button></div>';
+    if (s.waiting === 'over') return `<div class="play-bar"><button class="primary" data-do="quit">${ui.online ? 'Leave' : 'New game'}</button></div>`;
     if (s.waiting !== 'turn') return '';
     const me = s.view.players[s.actor]!;
     const mayScavenge = s.legal.includes(SCAVENGE);

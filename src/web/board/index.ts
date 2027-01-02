@@ -337,7 +337,7 @@ export const mountBoard: Mount = (el, ui) => {
       <button data-seat="${i}" class="tab${i === seat ? ' shown' : ''}" title="Show this station">
         <i style="background:${SEAT_COLOURS[i]}"></i>${escapeHtml(s.name)}${i === snap.actor ? ' <small>▶ playing</small>' : ''}
       </button>`).join('');
-    const away = snap.actor >= 0 && seat !== snap.actor;
+    const away = snap.actor >= 0 && seat !== snap.shown;
     bar.innerHTML = `${tabs}
       ${away ? '<button data-do="home" class="primary">Back to active</button>' : ''}
       <span class="spacer"></span>
@@ -351,7 +351,7 @@ export const mountBoard: Mount = (el, ui) => {
   function why(h: Holding): string {
     const name = (i: number) => escapeHtml(snap.setup.seats[i]!.name);
     if (snap.waiting === 'over') return 'The game is over.';
-    if (snap.waiting !== 'turn') return snap.waiting === 'bot' ? `Wait: ${name(snap.actor)} is playing.` : 'Pieces are placed during a turn.';
+    if (snap.waiting !== 'turn') return snap.waiting === 'bot' || snap.waiting === 'remote' ? `Wait: ${name(snap.actor)} is playing.` : 'Pieces are placed during a turn.';
     if (seat !== snap.actor) {
       return `You are looking at ${name(seat)}'s station. <button data-do="home" class="primary">Back to ${name(snap.actor)}'s to place</button>`;
     }
@@ -391,9 +391,9 @@ export const mountBoard: Mount = (el, ui) => {
       const mine = e.paid?.to === viewer && e.paid.coins;
       return `<li${mine ? ' class="pays"' : ''}><button data-seat="${e.seat}" title="Show this station"><i style="background:${
         SEAT_COLOURS[e.seat]}"></i>${escapeHtml(setup.seats[e.seat]!.name)}</button> ${escapeHtml(e.text)}${
-        mine ? ` <b>(+${mine} coins to ${setup.seats[viewer]!.name === 'You' ? 'you' : escapeHtml(setup.seats[viewer]!.name)})</b>` : ''}</li>`;
+        mine ? ` <b>(+${mine} coins to ${viewer === snap.you ? 'you' : escapeHtml(setup.seats[viewer]!.name)})</b>` : ''}</li>`;
     });
-    return `<div class="news"><b>Since ${setup.seats.filter((s) => s.kind === 'human').length > 1
+    return `<div class="news"><b>Since ${viewer !== snap.you && setup.seats.filter((s) => s.kind === 'human').length > 1
       ? `${escapeHtml(setup.seats[viewer]!.name)}'s` : 'your'} last turn</b><ol>${lines.join('')}</ol></div>`;
   }
 
@@ -457,7 +457,7 @@ export const mountBoard: Mount = (el, ui) => {
   function render(): void {
     const next = ui.game.snapshot();
     const selected = ui.selection.get();
-    const nextSeat = selected.station ?? (next.actor >= 0 ? next.actor : next.viewer);
+    const nextSeat = selected.station ?? next.shown;
     const moved = nextSeat !== seat || !station;
     const changed = next !== snap;
     snap = next;
@@ -591,7 +591,7 @@ export const mountBoard: Mount = (el, ui) => {
     const button = (e.target as Element).closest<HTMLButtonElement>('button');
     if (!button || !el.contains(button)) return;
     const { seat: tab, turn, do: what } = button.dataset;
-    if (tab !== undefined) ui.selection.set({ station: Number(tab) === snap.actor ? null : Number(tab) });
+    if (tab !== undefined) ui.selection.set({ station: Number(tab) === snap.shown ? null : Number(tab) });
     else if (turn !== undefined) turnTo(Number(turn));
     else if (what === 'home') ui.selection.set({ station: null });
     else if (what === 'fit') {
