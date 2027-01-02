@@ -97,6 +97,10 @@ the only gaps are slivers of about 2 px where a few round walls meet a neighbour
 Not checked: `rooms.blend` has not been opened since it was saved.
 The owner approved the look on samples and has the full sheets; no comments on those yet.
 
+**Trial, not in the game:** the owner finds the rendered rooms empty and too plastic. Ten of them (medium and large of each
+type, one orientation) were repainted by Nano Banana 3 over the renders: `design/rooms/painted/` (`README.md`, `sheet.jpg`,
+`station.jpg`). They fit the board exactly. About $0.07 each. Waiting for the owner's verdict.
+
 If the deck changes, the pictures of the changed rooms must be made again (about 25 minutes for all, on 4 cores).
 
 ## Turn order: built and measured
