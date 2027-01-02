@@ -6,15 +6,18 @@ and a painting can be turned without looking wrong. The marks are put on afterwa
 **Points and type are one badge, always in the top left** (the owner's wish): as near to the corner as doors and slanted walls allow. The
 bonus or penalty lies near the middle. Checked for all 270 pictures: all marks fit; in two tiny rooms they cover a bit of a door.
 
-**The 11 triangles: proposal, waits for the owner's yes (`soft/soft.png`).** The owner rejected true 45 degree triangles with docking tubes
-(still in `top.py`: `triangle`, `tubes`; take them out). Two agents then agreed on soft shapes on the same cells and doors:
-- beside doors a corner takes .17 along the door and at most .45 along the side; other outer corners .25 to .45, different per room (a few
-  larger); at least .30 of every cell edge stays straight, so that neighbours visibly touch;
-- the inner corners of the steps are curves (.17 to .60), at most .23 cell outside the room's own cells. So these rooms are drawn under
-  all others, and need no second `-fit` picture;
-- new cells are not worth it: in 240 bot stations 74% of triangles have every door connected (straight rooms 60%), and blocks instead
-  hardly changed play. Weak points: Two-Stroke Wonder still looks like a T, and round corners leave small dark specks between rooms.
-- `soft/joint.py` draws it, with the corners per room (a sketch, with paths of the machine it was made on).
+**The 11 triangles: new cells and doors proposed, waits for the owner's yes (`triangles/triangles.png`).** Rejected by the owner: triangles with
+docking tubes (still in `top.py`: `triangle`, `tubes`; take them out) and soft, rounded shapes ("I prefer straight lines"). Proposed:
+- every slant is 45 degrees and cuts cells exactly in half; doors only on straight walls. Doors on slants were tried: with only slanted doors
+  to meet, too few connect (56% of triangles airtight, 92% without them, in a simple simulation), else they need a connector like the tubes;
+- a room owns every cell it touches, so one picture per room is enough; the free half of a cut cell can be used only by the opposite half of
+  another slanted room. Slants touch but never connect. A grey plate fills a half closed in by walls;
+- 7 pointed triangles, 1 with a blunt tip (Tapered Regret), and Nose Cone, Funnel and Doorstop as other straight shapes.
+- Greedy bot in a patched copy of the engine: these rooms airtight 75% (today 73%), scores and length about the same. Cupola then gets 5
+  points, not 4; Pyramid is weak (-1.0 with 4 players, -2.0 with 2), as today, and may deserve 7. Not yet run with the search bot.
+- `triangles/rooms.ts.txt`: the exact rooms; `patch.py`: the change to the engine copy (both as the agent left them, a guide, not finished code).
+  Also needed: the test reference model, the search bot's shortcuts, the board's placement and preview, the deck checks.
+- Porch, Wedge, Two-Stroke, Regret and Doorstop are not symmetrical: mirrored placements flip the painting, so no lettering in them.
 
 - `top.py` draws the plans, all in a few seconds, without Blender. `paint.py` paints over them (about $0.06 each) into `top/`.
   `station.py` joins four rooms as a test; its `cut` and `marks` are the start of what makes the game's pictures.

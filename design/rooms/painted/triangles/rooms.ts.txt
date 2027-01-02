@@ -1,0 +1,26 @@
+import { MODULES as M } from './w/src/deck/station/index.ts';
+import type { ModuleDef } from './w/src/engine/types.ts';
+/** '#' whole cell; a b c d: half cell with the room in the NW NE SE SW corner. Then doors, nozzle side, new points. */
+export const DESIGN: Record<string, [string[], string, number?, number?]> = {
+  'Porch Light Cabin': [['d..', '#d.', '##d'], '01W 02W 12S'],
+  'Suspicious Corner Planter': [['d..', '#d.', '##d'], '01W 12S'],
+  'Cracked Cupola': [['.cd.', 'c##d'], '11S 21S', undefined, 5],
+  'Slumping Compost Heap': [['d...', '#d..', '##d.', '###d'], '01W 23S'],
+  'The Sloshing Wedge': [['d..', '#d.', '##d'], '01W'],
+  'Two-Stroke Wonder': [['d..', '#d.', '##d'], '01W 02W', 2],
+  'Dented Funnel': [['b####a', '.b##a.'], '10N 40N', 2],
+  'Surplus Nose Cone': [['.cd.', 'c##d', '####'], '02W 32E', 2],
+  'Tapered Regret': [['#d..', '##d.', '###d'], '00N 01W 02W', 2],
+  'Chipped Doorstop': [['##d.', '###d'], '00N 01S'],
+  'Secondhand Pyramid': [['..cd..', '.c##d.', 'c####d'], '12S 42S'],
+};
+export const build = (design: typeof DESIGN) => M.map((m): ModuleDef => {
+  const s = design[m.name]; if (!s) return m;
+  const each = <T>(f: (c: string, x: number, y: number) => T[]) => s[0].flatMap((l, y) => [...l].flatMap((c, x) => f(c, x, y)));
+  const { exhaust: _, ...rest } = m;
+  return { ...rest, points: s[3] ?? m.points, ...(s[2] !== undefined && { exhaust: s[2] as 2 }),
+    cells: each((c, x, y) => (c === '.' ? [] : [[x, y] as const])),
+    halves: each((c, x, y) => ('abcd'.includes(c) ? [[x, y, 'abcd'.indexOf(c)] as const] : [])),
+    hatches: s[1].split(' ').map((h) => [Number(h[0]), Number(h[1]), 'NESW'.indexOf(h[2]!) as 0] as const) };
+});
+export const MODULES = build(DESIGN);
