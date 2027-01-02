@@ -4,6 +4,7 @@ import { PICTURE_CELL, pictureOf } from './choose.ts';
 const names = (files: Record<string, string>) =>
   new Map(Object.entries(files).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, path.lastIndexOf('.')), url]));
 const COLOUR = names(import.meta.glob<string>('../../../design/rooms/sprites/*.webp', { eager: true, query: '?url', import: 'default' }));
+/** Only the triangles, which are still rendered from an angle; the painted rooms are seen from straight above. */
 const DEPTH = names(import.meta.glob<string>('../../../design/rooms/sprites/depth/*.png', { eager: true, query: '?url', import: 'default' }));
 
 interface Pixels {
@@ -29,14 +30,28 @@ async function read(url: string, width: number, height: number): Promise<Uint32A
   return new Uint32Array(context.getImageData(0, 0, width, height).data.buffer);
 }
 
+/** The depth of a painted room: it is seen from straight above, so all of it lies as low as its floor. */
+function flat(width: number, height: number, originY: number): Uint8Array {
+  const depth = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) {
+    const near = Math.round(30 * ((y + 0.5 - originY) / PICTURE_CELL + 1));
+    depth.fill(Math.min(254, Math.max(1, near)), y * width, (y + 1) * width);
+  }
+  return depth;
+}
+
 /** Loads a picture for `compose`; false if that fails, and then it is tried again the next time. */
 export function load(key: string): Promise<boolean> {
   let job = loading.get(key);
   if (!job) {
     job = (async () => {
-      const { width, height } = pictureOf(key)!;
-      const [colour, depth] = await Promise.all([read(COLOUR.get(key)!, width, height), read(DEPTH.get(key)!, width, height)]);
-      loaded.set(key, { colour, depth: Uint8Array.from(depth, (v) => v & 255) });
+      const { width, height, originY } = pictureOf(key)!;
+      const url = DEPTH.get(key);
+      const [colour, depth] = await Promise.all([
+        read(COLOUR.get(key)!, width, height),
+        url ? read(url, width, height).then((d) => Uint8Array.from(d, (v) => v & 255)) : flat(width, height, originY),
+      ]);
+      loaded.set(key, { colour, depth });
       return true;
     })().catch(() => {
       loading.delete(key);
@@ -62,7 +77,7 @@ export interface Composed {
 }
 
 /**
- * One picture of a whole station from loaded parts. Rooms interlock and walls rise over the cells behind them, so the
+ * One picture of a whole station from loaded parts. Rooms interlock and rendered walls rise over the cells behind them, so the
  * nearest part is found per pixel; the one behind it shows through soft edges.
  */
 export function compose(parts: readonly Part[]): Composed | null {

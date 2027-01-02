@@ -8,13 +8,13 @@ are well advanced. A playable browser UI exists**, with the room pictures and th
 | Part | State |
 |---|---|
 | Rules | Written (`rules/v1.md`) |
-| Rooms | 75, 15 of each of 5 types, with shapes, hatches, points and icons. Art: pictures in `design/rooms/`, shown on the shelf and board |
+| Rooms | 75, 15 of each of 5 types, with shapes, hatches, points and icons. Art: 64 painted, the 11 triangles still rendered; all on the shelf and board |
 | Rules engine | Works, in TypeScript. Not compiled to WASM |
 | Computer players | Greedy and search (MCTS) bots, built for balance testing |
 | Balance | Measured by bots only; under the new tube rule (`fairness/tube-action.md`) |
 | Playable app | First version in `src/web/`: no server of our own, everything runs in the browser. See below |
 | Hosting | `airtight.maybenull.com` on GitHub Pages: CI deploys every push to `main` that passes the checks. Setup: see Working notes |
-| Art, 3D, animation, sound | Rooms in Blender, all orientations (`design/rooms/`). 2D marks (type colours, icons, textures, bonus and penalty marks) in `design/marks/` (see its README). Both are in the UI. The rest **not started** |
+| Art, 3D, animation, sound | Rooms painted from above, triangles still from Blender (`design/rooms/`). 2D marks (type colours, icons, textures, bonus and penalty marks) in `design/marks/` (see its README). Both are in the UI. The rest **not started** |
 | Multiplayer | Pass one device around, and bots (easy, normal, hard). Online with an invite link, browser to browser: works, not yet tried between real homes. See Online play |
 
 ## The game in brief
@@ -51,7 +51,7 @@ Layout (`style.css` places the parts):
 - Left: the turn, the held piece or the news, and the buttons. Right: players, contracts, demand, log.
 - A shelf card is the room's picture (lying down if it is tall), name, airtight bonus and price. Type, points and
   neighbour marks are only in the picture and its tooltip.
-- Yellow bars mark open hatches, because doors in front and side walls are hard to see. On the board the picture is
+- Yellow bars mark open hatches and green ones connected hatches; they cover the cyan strips painted at the doors. On the board the picture is
   otherwise covered only by what it cannot show: hatch states, the airtight tick, tomatoes, a rival's latest pieces.
 
 The owner asked for a user-friendly UI: plain prompts that say what to do now, and no keyboard hints on touch screens.
@@ -107,27 +107,47 @@ by the owner). All contracts share one icon.
 
 Readability was judged from renders and by model reviewers only.
 
-## Rooms (art): made in Blender, on the shelf and board
+## Rooms (art): painted, in the game, except the triangles
 
-`design/rooms/` has 379 pictures: all 75 rooms in every orientation, plus the hub and the corridors. The same picture is
-for the shelf and the board. `sheets/` there shows all rooms by type, and three stations put together from them. Its
-`README.md` has the full list of files, how the board must put the pictures together, and how to make them again.
+The owner found the rendered Blender rooms empty and too plastic. Now Nano Banana 3 paints every room over a drawn plan. **Done
+and in the game: the hub, 3 corridors and the 64 rooms that are not triangles.** `design/rooms/painted/README.md` says how to paint, check
+and change rooms; `top-rooms.jpg` there shows them all, `top-station-9.jpg` and `-11.jpg` two stations.
 
 What the owner decided:
-- Seen straight on from well above (63 degrees), not turned by 45 degrees. No ground plate around a room; all walls stay.
-- Walls plain and matt in the type's colour. Floors a realistic material per type, not the textures of `design/marks/`.
-- Points (top left), type (top right) and the bonus or penalty (middle) are painted on the floor: plain and minimal, no
-  outline, wear or hand-drawn look. Doors and furniture may cover their edges. The sealing bonus is not shown.
-- Hatches are sci-fi sliding doors, flat at the bottom; no wheels.
-- Round and triangular rooms are relaxed, with corners cut for hatches; octagons, not ellipses.
+- **Seen from straight above, all walls leaning outwards.** Nothing covers a neighbour, and turned rooms look right.
+- A hand-painted look, full of things, unmistakably a space station of the future. Each room shows its name.
+- One painting per room, turned as it is.
+- Points and type are one badge, always upright in the top left. The bonus or penalty stays near the middle.
+- Doors belong to the wall: no plates stuck on it, nothing in front of them.
+- Triangles: straight lines, no soft organic shapes.
 - It is a space station: connections fit exactly, no overlaps and no gaps.
 
-Checked: every plan (`check.py`), and the joins in 24 stations from bot games (`compose.py`): all doors meet, and
-the only gaps are slivers of about 2 px where a few round walls meet a neighbour (Porthole Rotunda most).
-Not checked: `rooms.blend` has not been opened since it was saved.
-The owner approved the look on samples and has the full sheets; no comments on those yet.
+Checked: every painting against its plan (`check.py`) and by eye, all 190 doors close up; typecheck, all 147 tests and the build; three late
+bot games in a browser, two at desktop size and one at phone size, without errors. On these the owner has not commented yet:
+- the bonus plate covers part of the main thing in some rooms; round rooms squared off for a close neighbour may cut a thing at a corner;
+- a few doors look flat (Mouldy Window Box, Tomato Tunnel) or sit slightly beside their strip (Double-Wide Slosh);
+- Mostly International Station shows real flags; small rooms are busy on a phone.
 
-If the deck changes, the pictures of the changed rooms must be made again (about 25 minutes for all, on 4 cores).
+Cost so far: about $12.68. The owner agreed to a limit of $13.50; the triangles need about $0.70 of it.
+
+### The 11 triangles: waiting for a decision
+
+They still show the rendered pictures, from an angle and with high walls, which now look out of place. The owner rejected 45 degree triangles
+with docking tubes, and soft shapes. **Proposed, not decided** (`design/rooms/painted/triangles/`, picture `triangles.png`): new cells with
+exact 45 degree slants, doors only on straight walls, and a rule that two slanted rooms may share a cell, half each. The owner wants it
+tested first. With the greedy bot it plays about as today.
+
+**Running now: balance tests with the search bot**, also without the sharing rule. An agent runs them in a copy outside the repository, so
+nothing of it is here yet. If that session is gone, start again from `triangles/rooms.ts.txt` and `triangles/patch.py`.
+
+Then, in this order:
+1. Show the owner the results; they decide shapes, points and the sharing rule.
+2. Build it: engine, deck, rules text, test reference model, search bot, placing and preview on the board. Let the owner try it with plain plans.
+3. Paint the 11 rooms (ask first, it costs money), run `painted/game.py`, and remove what only rendered pictures need (listed in `painted/README.md`).
+
+### The rendered rooms
+
+`design/rooms/README.md` describes the Blender pictures, which only the triangles still use. `rooms.blend` has not been opened since it was saved.
 
 ## Turn order: built and measured
 
@@ -174,9 +194,10 @@ Candidates for another point: Salvaged Booster Block and Condemned Grain Silo (s
 - Play with people: fun, clarity, game length, stalling, whether secret tagging every round drags.
 
 **Make it a game** (order is a suggestion)
+- Decide, build and paint the triangles (see Rooms above).
 - Play the browser version and fix what feels wrong. Run it with `pnpm dev`; `pnpm build` writes static files to `dist/`.
-- Known gaps: the painted marks are small on large fitted stations (zoom in to read them); a held piece is drawn over the
-  walls in front of it until it is placed; every turn needs End turn (kept so that Undo works); on a phone not all rooms
+- Known gaps: the marks are small on large fitted stations (zoom in to read them); a held piece is drawn over the
+  walls of a triangle in front of it until it is placed; every turn needs End turn (kept so that Undo works); on a phone not all rooms
   are in sight while setting prices.
 - Hard bot: in the browser it gets 1.5 s per move and 2 s for tags, less than in balance tests.
 - Animations: rooms docking, coins paid, sealing bonuses, tomatoes growing, end scoring.
@@ -185,6 +206,7 @@ Candidates for another point: Salvaged Booster Block and Condemned Grain Silo (s
   left to do (with a moment to undo).
 
 **Tidy up**
+- `design/rooms/painted/` still holds the earlier slanted view and trials (its README lists them). They can go; ask first, the paintings cost money.
 - The view gives a player's tomato total only; the UI works out the per-garden counts itself (`src/web/core/game.ts`).
 - Card pictures in `neighbours/cards-*.png` predate the last point changes.
 - `src/deck/candidates/` is unused (ask before deleting).

@@ -1,5 +1,8 @@
 # Rooms: pictures made in Blender
 
+**Only the 11 triangles in the game are still rendered as described here.** All other pictures are paintings, made by `painted/game.py`
+(see `painted/README.md`). `render.py` and `index.py` without `--only` would put the rendered ones back, and `compose.py` needs depth pictures.
+
 Each of the 75 rooms in every orientation that looks different (270), plus the hub and the three corridors (11), which were
 added to test whole stations. The same picture serves the shelf and the board. The browser UI uses them (`src/web/art/`).
 Overviews: `sheets/`.

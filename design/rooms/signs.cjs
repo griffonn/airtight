@@ -16,6 +16,14 @@ for (const p of new Set(rooms.map((r) => r.points))) {
 for (const t of Object.keys(palette)) {
   add(`type-${t}`, 232, 232, `<circle cx="116" cy="116" r="114" fill="${palette[t].fill}"/><circle cx="116" cy="116" r="114" fill="#fff" opacity=".3"/>${svg(`types/${t}`, 38, 38 + (t === 'reactor' ? -9 : 0), 156)}`);
 }
+// Points and type in one badge, for the rooms seen from above (painted/).
+for (const { type, points } of rooms) {
+  const c = palette[type].fill;
+  add(`badge-${type}-${points}`, 328, 184, `<clipPath id="a"><rect width="328" height="184" rx="92"/></clipPath><g clip-path="url(#a)"><rect width="328" height="184" fill="#fff6dc"/>`
+    + `<rect x="160" width="168" height="184" fill="${c}"/><rect x="160" width="168" height="184" fill="#fff" opacity=".3"/></g>`
+    + `<text x="90" y="145" text-anchor="middle" font-family="Inter" font-weight="900" font-size="148" fill="#141a26">${points}</text>`
+    + svg(`types/${type}`, 172, 28 + (type === 'reactor' ? -7 : 0), 128));
+}
 for (const { icons } of rooms) {
   if (!icons) continue;
   const mark = `icons/${icons.by}-${icons.points > 0 ? 'plus' : 'minus'}${Math.abs(icons.points)}`;
