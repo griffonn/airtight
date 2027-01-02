@@ -4,14 +4,15 @@ import { linkTo } from '../core/net.ts';
 import type { BotKind, HostSession, Refusal, Session, SessionState } from '../core/session.ts';
 import { escapeHtml, SEAT_COLOURS } from '../core/text.ts';
 import { showHelp } from './help.ts';
+import { wordmark } from './setup.ts';
 
 const swatch = (seat: number) => `<span class="swatch" style="background:${SEAT_COLOURS[seat]}"></span>`;
 
 const REFUSALS: Record<Refusal, string> = {
-  version: 'You and the host have different versions of the game. Reload the page on both devices, then try again.',
-  full: 'This game is full: four players are the most.',
-  started: 'This game has started without you. If you were in it, join with the same name as before.',
-  elsewhere: 'You joined this game in another tab or window, so this one has stopped.',
+  version: 'Your game versions differ. Reload on both devices, then try again.',
+  full: 'This game is full (4 players).',
+  started: 'This game has already started. Were you in it? Join with the same name.',
+  elsewhere: 'You joined in another tab, so this one has stopped.',
   removed: 'The host has removed you from this game.',
 };
 
@@ -27,12 +28,11 @@ function troubleText({ trouble }: SessionState, isHost: boolean): string {
 /** Asks a guest for a name. */
 export function showJoin(el: HTMLElement, name: string, join: (name: string) => void, cancel: () => void): void {
   el.innerHTML = `<main class="setup">
-    <h1>Airtight</h1>
-    <p class="dim">You are invited to a game.</p>
+    <header>${wordmark()}<p class="tagline">You are invited to a game.</p></header>
     <form class="box">
-      <p><label>Your name <input name="name" value="${escapeHtml(name)}" maxlength="16" required autocomplete="nickname"></label></p>
-      <p><button type="submit" class="primary">Join</button> <button type="button" data-cancel>Not now</button></p>
-      <p class="dim">Players connect directly to each other, so they can see each other's internet address.</p>
+      <p class="row"><input name="name" value="${escapeHtml(name)}" maxlength="16" required autocomplete="nickname" placeholder="Your name" aria-label="Your name">
+        <button type="submit" class="primary">Join</button> <button type="button" data-cancel>Not now</button></p>
+      <p class="fine">Players connect directly, so they can see each other's internet address.</p>
     </form>
   </main>`;
   const input = el.querySelector<HTMLInputElement>('input')!;
@@ -57,12 +57,12 @@ export function mountLobby(el: HTMLElement, session: Session, host: HostSession 
     const full = s.seats.length >= 4;
     const trouble = troubleText(s, host !== null);
     const waiting = s.phase === 'refused' ? `<p role="alert">${REFUSALS[s.refusal!] ?? REFUSALS.version}</p>`
-      : s.phase === 'connecting' ? `<p role="status">Looking for the host…</p>${slow ? '<p class="dim">This takes a few seconds as a rule. The host has to keep their page open.</p>' : ''}`
-        : host ? '' : `<p role="status">${s.connected ? `Waiting for ${escapeHtml(s.seats[0]!.name)} to start the game.` : 'The host is gone. Waiting for them to come back.'}</p>`;
+      : s.phase === 'connecting' ? `<p role="status">Looking for the host…</p>${slow ? '<p class="dim">The host has to keep their page open.</p>' : ''}`
+        : host ? '' : `<p role="status">${s.connected ? `Waiting for ${escapeHtml(s.seats[0]!.name)} to start.` : 'The host is gone. Waiting for them…'}</p>`;
     el.innerHTML = `<main class="setup">
-      <h1>Airtight</h1>
+      <header>${wordmark()}</header>
       ${host ? `<section class="box"><h2>Invite friends</h2>
-        <p>Send them this link. Keep this page open: the game runs here.</p>
+        <p class="dim">Send this link and keep this page open: the game runs here.</p>
         <p class="invite"><input readonly value="${escapeHtml(link)}" aria-label="Invite link">
           <button type="button" data-do="copy" class="${s.seats.length < 2 ? 'primary' : ''}">${copied ? 'Copied' : 'Copy'}</button>
           ${'share' in navigator ? '<button type="button" data-do="share">Share</button>' : ''}</p>
@@ -74,9 +74,9 @@ export function mountLobby(el: HTMLElement, session: Session, host: HostSession 
           ${host && i > 0 ? `<button type="button" data-remove="${i}" title="Remove ${escapeHtml(seat.name)}" aria-label="Remove ${escapeHtml(seat.name)}">✕</button>` : ''}</div>`).join('')}</div>` : ''}
         ${waiting}
         ${trouble ? `<p role="alert">${trouble}</p>` : ''}
-        ${host ? `<p>Add a bot: ${(['easy', 'normal', 'hard'] as const).map((kind) =>
+        ${host ? `<p class="row">Add a bot: ${(['easy', 'normal', 'hard'] as const).map((kind) =>
           `<button type="button" data-bot="${kind}" ${full ? 'disabled' : ''}>${kind[0]!.toUpperCase()}${kind.slice(1)}</button>`).join(' ')}</p>` : ''}
-        <p>${host ? `<button type="button" data-do="start" class="${s.seats.length > 1 ? 'primary' : ''}" ${s.seats.length > 1 ? '' : 'disabled'}>Start</button>` : ''}
+        <p class="row">${host ? `<button type="button" data-do="start" class="${s.seats.length > 1 ? 'primary' : ''}" ${s.seats.length > 1 ? '' : 'disabled'}>Start</button>` : ''}
           ${trouble || (!host && slow && !s.connected && s.phase !== 'refused') ? '<button type="button" data-do="retry">Try again</button>' : ''}
           ${s.phase === 'refused' ? '<button type="button" data-do="retry">Reload</button>' : ''}
           <button type="button" data-do="help">How to play</button>
@@ -127,8 +127,8 @@ export function mountNotice(el: HTMLElement, session: Session, isHost: boolean, 
   function render(): void {
     const s = session.state();
     const away = s.seats.filter((seat) => !seat.here).map((seat) => `<b>${escapeHtml(seat.name)}</b>`);
-    const text = !s.connected ? 'Connection to the host lost. The game goes on when it is back.'
-      : away.length ? `${away.join(' and ')} ${away.length > 1 ? 'are' : 'is'} not connected. ${isHost ? 'They can come back with the same invite link.' : 'The game waits when it is their turn.'}` : '';
+    const text = !s.connected ? 'Lost the host. The game goes on when they are back.'
+      : away.length ? `${away.join(' and ')} ${away.length > 1 ? 'are' : 'is'} not connected. ${isHost ? 'The invite link brings them back.' : 'The game waits on their turn.'}` : '';
     const trouble = text ? troubleText(s, isHost) : '';
     el.hidden = !text;
     el.innerHTML = text && `<span>${text} ${trouble}</span>

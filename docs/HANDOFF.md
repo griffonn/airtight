@@ -14,7 +14,9 @@ are well advanced. A playable browser UI exists**, with the room pictures and th
 | Balance | Measured by bots only; under the new tube rule (`fairness/tube-action.md`) |
 | Playable app | First version in `src/web/`: no server of our own, everything runs in the browser. See below |
 | Hosting | `airtight.maybenull.com` on GitHub Pages: CI deploys every push to `main` that passes the checks. Setup: see Working notes |
-| Art, 3D, animation, sound | Rooms painted from above, triangles still from Blender (`design/rooms/`). 2D marks (type colours, icons, textures, bonus and penalty marks) in `design/marks/` (see its README). Both are in the UI. The rest **not started** |
+| Art | Rooms painted from above, triangles still from Blender (`design/rooms/`). 2D marks (type colours, icons, textures, bonus and penalty marks) in `design/marks/` (see its README). Both are in the UI |
+| Animation and effects | In the game (`src/web/fx/`), see Look and motion below. The owner has not commented yet |
+| Sound, 3D | **Not started** |
 | Multiplayer | Pass one device around, and bots (easy, normal, hard). Online with an invite link, browser to browser: works, not yet tried between real homes. See Online play |
 
 ## The game in brief
@@ -38,8 +40,9 @@ saved game is in `localStorage`. `pnpm dev` runs it; `pnpm build` writes static 
 | `core/` | the contract (`types.ts`), the game controller (`game.ts`), online play (`online.ts`, `session.ts`, `net.ts`, `trystero.ts`), bots, save, shared geometry and texts |
 | `art/` | the room pictures: which one each piece gets (`choose.ts`), loading and putting a station together (`pictures.ts`) |
 | `marks/` | the icons as HTML strings, with tooltips; the legend is on the rules screen |
-| `board/` | the station: placing, previews, zoom, marks on what a rival placed on their last building turn |
-| `play/` | shelf, price tags, turn actions, pass-the-device screen |
+| `board/` | the station: placing, previews, zoom, docking and sealing (`effects.ts`), the held piece and the news (`strip.ts`) |
+| `play/` | shelf, price tags, turn actions, pass-the-device screen; `patch.ts` updates the DOM in place so that nothing replays |
+| `fx/` | what changed between two snapshots (`events.ts`), shared timing (`motion.ts`), effects that cross the parts (`index.ts`), starfield |
 | `info/` | setup, lobby and connection notices (`online.ts`), players, contracts, log, rules screen, end scores |
 
 The controller and the choice of pictures are covered by `test/web/`. The screens were checked only by scripted play and
@@ -48,13 +51,27 @@ screenshots, on a desktop and at phone size.
 Layout (`style.css` places the parts):
 - The shelf is one row under the station, with the corridors as three rows in its last place. On a phone the row scrolls
   sideways. Both are the owner's choice.
-- Left: the turn, the held piece or the news, and the buttons. Right: players, contracts, demand, log.
-- A shelf card is the room's picture (lying down if it is tall), name, airtight bonus and price. Type, points and
-  neighbour marks are only in the picture and its tooltip.
+- Left: the turn, the held piece or the news, and the buttons. Right: players, contracts, demand; the log opens from a button.
+  On a desktop, a click on a player shows their station; phones have tabs above the board.
+- A shelf card is the room's picture (lying down if it is tall), name, airtight bonus as an icon with a word or two, price and
+  everyone's tags. Type, points and neighbour marks are only in the picture and its tooltip.
 - Yellow bars mark open hatches and green ones connected hatches; they cover the cyan strips painted at the doors. On the board the picture is
   otherwise covered only by what it cannot show: hatch states, the airtight tick, tomatoes, a rival's latest pieces.
 
-The owner asked for a user-friendly UI: plain prompts that say what to do now, and no keyboard hints on touch screens.
+The owner asked for a user-friendly UI: plain prompts that say what to do now, no keyboard hints on touch screens, and **little
+text**. So: one short line says what to do; numbers and icons carry the rest, with the full sentence in the tooltip; the rules
+screen explains every mark.
+
+### Look and motion
+
+Dark glass panels over a slow starfield; yellow means "do this now". Colours and sizes are variables in `style.css`.
+
+- Parts redraw on every change, so animations are not tied to drawing: a part compares two snapshots with `events()` and animates
+  what it names. Undo gives no events.
+- Rooms fly from the shelf and dock, hatches flash, airtight rooms get a sweep and a tick, coins fly between players, price tags
+  flip open, new rooms are dealt, tomatoes and scores count up, a band announces each round, confetti at the end.
+- Nothing blocks input. With "reduced motion" set on the device, effects are left out.
+- Bots wait 1.1 s before each move (was 0.7) so that one can follow them (`main.ts`).
 
 ## Online play
 
@@ -200,7 +217,6 @@ Candidates for another point: Salvaged Booster Block and Condemned Grain Silo (s
   walls of a triangle in front of it until it is placed; every turn needs End turn (kept so that Undo works); on a phone not all rooms
   are in sight while setting prices.
 - Hard bot: in the browser it gets 1.5 s per move and 2 s for tags, less than in balance tests.
-- Animations: rooms docking, coins paid, sealing bonuses, tomatoes growing, end scoring.
 - Sound.
 - Proposed to the owner, not decided: a guided first round for new players, and ending the turn by itself when nothing is
   left to do (with a moment to undo).
