@@ -15,8 +15,7 @@ Chosen by the owner on 2027-01-01, one design per item. Overview: `sheet.png`. T
 - `textures/`: one 512×512 PNG tile per type, made with Nano Banana 3, then shifted to the palette colour. Shown as 2×2
   board cells (96 px); scale evenly.
 - `icons/`: bonus and penalty marks; meanings in `icons/meanings.json`.
-  - The PNGs (256×256) were drawn with Nano Banana 3; `seal-corridor` is the corridor the story has where the rules say
-    "tube".
+  - The PNGs (256×256) were drawn with Nano Banana 3; `seal-corridor` is the corridor that the code calls "tube".
   - `link-*` (joined by hatch) and `touch-*` (two separate rectangles for a shared wall, the owner's choice) carry their
     points; `neighbours.py` writes them, one file per value the deck uses. The type icons that count go beside them.
   - `blocked-hatch.svg` is hand-written.

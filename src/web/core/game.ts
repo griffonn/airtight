@@ -145,7 +145,7 @@ export function createGame(setup: Setup, options: GameOptions): Game {
       say(round, actor, `built ${def.name} (${TYPE_NAMES[def.type]}): paid ${parts.join(', ')}`, { to: p.owner, coins: p.rival });
     } else if (kind === ActionKind.Tube) {
       const free = before.players[actor]!.freeTubes > 0;
-      say(round, actor, `placed a tube: ${TUBE_NAMES[actionSlot(action)]!.toLowerCase()} (${free ? 'free' : `${config.tubeCost} coins`})`);
+      say(round, actor, `placed a corridor: ${TUBE_NAMES[actionSlot(action)]!.replace(' corridor', '').toLowerCase()} (${free ? 'free' : `${config.tubeCost} coins`})`);
     }
 
     if (action === END_TURN) placing = false;
