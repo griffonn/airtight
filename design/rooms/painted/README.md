@@ -6,6 +6,10 @@ and a painting can be turned without looking wrong. The marks are put on afterwa
 **Points and type are one badge, always in the top left** (the owner's wish): as near to the corner as doors and slanted walls allow. The
 bonus or penalty lies near the middle. Checked for all 270 pictures: all marks fit; in two tiny rooms they cover a bit of a door.
 
+**Proposal for the 11 triangles (`triangles.png`, waits for the owner's yes):** a true 45 degree triangle inside the room's own cells,
+with a docking tube from each door to the floor (an airlock with a side door where the door is over a sharp corner). So they never
+bulge out, and need no second `-fit` picture. The test painting of Cracked Cupola still has the older, wider shape.
+
 - `top.py` draws the plans, all in a few seconds, without Blender. `paint.py` paints over them (about $0.06 each) into `top/`.
   `station.py` joins four rooms as a test; its `cut` and `marks` are the start of what makes the game's pictures.
 - Done: 4 test paintings in `top/`. The other 71 rooms, the hub and 3 corridors wait for the owner's yes (about $5).

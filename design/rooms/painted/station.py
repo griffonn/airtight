@@ -7,7 +7,7 @@ from shapely.geometry import box
 from paint import BACK, frame, here, out
 from shapely.ops import unary_union
 from shapely.prepared import prep
-from top import FOOT, PX, RIM, ROOMS, S, draw
+from top import FOOT, PX, RIM, ROOMS, S, draw, outline
 
 back = np.array([int(BACK[i:i + 2], 16) for i in (1, 3, 5)], 'uint8')
 BADGE = 328 / 400, 184 / 400         # cells
@@ -43,17 +43,21 @@ def cut(key):
 
 def free(room, o, door=FOOT + .03):
     """Where marks may lie: inside the top edge of the walls and not on a door (this deep)."""
-    poly = S.outline(o, room['id'])
+    poly = outline(o, room['id'])
     doors = []
     for h in o['hatches']:
         (x, y), (dx, dy) = S.hatch_mid(h), S.DIRS[h[2]]
         a, b = (x - dx * door - dy * .33, y - dy * door - dx * .33), (x + dy * .33, y + dx * .33)
         doors.append(box(min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])))
-    return poly, poly.buffer(-RIM, join_style=2).difference(unary_union(doors))
+    # In tiny triangles the marks may reach over the wall into the empty part of the room's own cells.
+    inside = poly.buffer(-RIM, join_style=2) if door > .1 else S.cells_of(o).buffer(-RIM, join_style=2)
+    return poly, inside.difference(unary_union(doors))
 
 
 def fit(area, size, cost):
     """The cheapest place for a mark of this size on a fine grid, or None."""
+    if area.is_empty:
+        return None
     w, h = size
     x0, y0, x1, y1 = area.bounds
     ready = prep(area)
@@ -73,7 +77,7 @@ def marks(room, o, door=FOOT + .03):
     w, h = BADGE
     at = fit(area, BADGE, lambda x, y: (x - x0) + 1.2 * (y - y0))
     if not at:
-        return marks(room, o, door - .05)
+        return marks(room, o, door - .08)
     res = [(f"badge-{room['type']}-{room['points']}", *at, w, h)]
     if room['icons']:
         ic = room['icons']
@@ -89,7 +93,7 @@ def marks(room, o, door=FOOT + .03):
                 res.append((f'{key}-{kind}', *p, pw, ph))
                 break
         else:                                                    # a tiny room between two doors: cover a bit of them
-            return marks(room, o, door - .05)
+            return marks(room, o, door - .08)
     return res
 
 
