@@ -2,19 +2,19 @@
 
 Airtight is a digital-only board game for 2 to 4 players: build a space station out of rooms. **The rules and the engine
 are well advanced. A first playable browser UI exists** (2027-01-01), with plain visuals.
-2D art marks are designed and chosen, but not yet in the UI. No person has played it yet.
+2D art marks and pictures of all rooms from Blender are made, but not yet in the UI. No person has played it yet.
 
 ## Readiness
 
 | Part | State |
 |---|---|
 | Rules | Written (`rules/v1.md`) |
-| Rooms | 75, 15 of each of 5 types, with shapes, hatches, points and icons. Data only, no art |
+| Rooms | 75, 15 of each of 5 types, with shapes, hatches, points and icons. Art: pictures in `design/rooms/`, not yet in the UI |
 | Rules engine | Works, in TypeScript. Not compiled to WASM |
 | Computer players | Greedy and search (MCTS) bots, built for balance testing |
 | Balance | Measured by bots only; under the new tube rule (`fairness/tube-action.md`) |
 | Playable app | First version in `src/web/`: no server, everything runs in the browser. See below |
-| Art, 3D, animation, sound | 2D marks (type colours, icons, textures, bonus and penalty marks) in `design/marks/` (see its README), not yet in the UI. The rest **not started** |
+| Art, 3D, animation, sound | Rooms in Blender, all orientations (`design/rooms/`). 2D marks (type colours, icons, textures, bonus and penalty marks) in `design/marks/` (see its README), neither yet in the UI. The rest **not started** |
 | Multiplayer | Pass one device around, and bots (easy, normal, hard). Online: **not started** |
 
 ## The game in brief
@@ -62,6 +62,27 @@ about $0.92 was used). A Blender set and other attempts were dropped; they are i
 request.
 
 Readability was judged from renders and by model reviewers only.
+
+## Rooms (art): made in Blender, not yet in the UI
+
+`design/rooms/` has 379 pictures: all 75 rooms in every orientation, plus the hub and the corridors. The same picture is
+for the shelf and the board. `sheets/` there shows all rooms by type, and three stations put together from them. Its
+`README.md` has the full list of files, how the board must put the pictures together, and how to make them again.
+
+What the owner decided:
+- Seen straight on from well above (63 degrees), not turned by 45 degrees. No ground plate around a room; all walls stay.
+- Walls plain and matt in the type's colour. Floors a realistic material per type, not the textures of `design/marks/`.
+- Points (top left), type (top right) and the bonus or penalty (middle) are painted on the floor: plain and minimal, no
+  outline, wear or hand-drawn look. Doors and furniture may cover their edges. The sealing bonus is not shown.
+- Hatches are sci-fi sliding doors, flat at the bottom; no wheels.
+- Round and triangular rooms are relaxed, with corners cut for hatches; octagons, not ellipses.
+- It is a space station: connections fit exactly, no overlaps and no gaps.
+
+Checked: every plan (`check.py`), and the joins in 24 stations from bot games (`compose.py`): no gaps, all doors meet.
+Not checked: `rooms.blend` has not been opened since it was saved, and nobody has tried the pictures in the game.
+The owner approved the look on samples and has the full sheets; no comments on those yet.
+
+If the deck changes, the pictures of the changed rooms must be made again (about 25 minutes for all, on 4 cores).
 
 ## Turn order: built and measured
 
@@ -117,7 +138,9 @@ owner is happy with these numbers.**
 - Known gaps: labels are tiny on large fitted stations (zoom in to read them); the phone layout is
   one long page; every turn needs End turn (kept so that Undo works).
 - Hard bot: in the browser it gets 1.5 s per move and 2 s for tags, less than in balance tests.
-- Room design in 3D (agreed to come later) and station view; simple shapes are already fixed.
+- Show the room pictures on the shelf and board (`design/rooms/README.md`, "Using them on the board"). Walls rise over the
+  cells behind them, so drawing whole pictures in order is not always right: compare depth per pixel, as `compose.py`
+  does. Use the `-fit` picture where a neighbour needs the cells that a relaxed room bulges into.
 - Animations: rooms docking, coins paid, sealing bonuses, tomatoes growing, end scoring.
 - Sound and tutorial (a short rules screen and save/resume exist).
 
@@ -140,4 +163,4 @@ owner is happy with these numbers.**
 ## Where to read more
 
 `rules/v1.md` (rules), `rules/deck.md` (room design), `engine.md`, `bots.md`, `fairness/seats.md`, `neighbours/` (icons),
-`sealing-bonuses/`, `research/00-synthesis.md`.
+`sealing-bonuses/`, `research/00-synthesis.md`, `../design/marks/README.md` and `../design/rooms/README.md` (art).
