@@ -58,9 +58,9 @@ def cut(key):
     return Image.fromarray(np.dstack([art, alpha])), ox, oy
 
 
-def free(room, o, door=FOOT + .03):
+def free(room, o, door=FOOT + .03, fit=False):
     """Where marks may lie: inside the top edge of the walls and not on a door (this deep)."""
-    poly = S.outline(o, room['id'])
+    poly = S.outline(o, room['id'], fit)
     doors = []
     for h in o['hatches']:
         (x, y), (dx, dy) = S.hatch_mid(h), S.DIRS[h[2]]
@@ -84,17 +84,17 @@ def fit(area, size, cost):
             return x, y
 
 
-def marks(room, o, door=FOOT + .03):
+def marks(room, o, door=FOOT + .03, square=False):
     """[(sign, x, y, width, height)]: one badge with points and type as near to the top left as doors allow, and the bonus or penalty
     as near to the middle as it can. Always upright, whatever the turn."""
     if room['type'] == 'hull':
         return []
-    poly, area = free(room, o, door)
+    poly, area = free(room, o, door, square)
     x0, y0, _, _ = poly.bounds
     w, h = BADGE
     at = fit(area, BADGE, lambda x, y: (x - x0) + 1.2 * (y - y0))
     if not at:
-        return marks(room, o, door - .08)
+        return marks(room, o, door - .08, square)
     res = [(f"badge-{room['type']}-{room['points']}", *at, w, h)]
     if room['icons']:
         ic = room['icons']
@@ -110,7 +110,7 @@ def marks(room, o, door=FOOT + .03):
                 res.append((f'{key}-{kind}', *p, pw, ph))
                 break
         else:                                                    # a tiny room between two doors: cover a bit of them
-            return marks(room, o, door - .08)
+            return marks(room, o, door - .08, square)
     return res
 
 

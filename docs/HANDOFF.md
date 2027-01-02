@@ -97,12 +97,12 @@ the only gaps are slivers of about 2 px where a few round walls meet a neighbour
 Not checked: `rooms.blend` has not been opened since it was saved.
 The owner approved the look on samples and has the full sheets; no comments on those yet.
 
-**Painted rooms: in progress, not in the game** (`design/rooms/painted/README.md` has the state and the next steps). The owner finds the
+**Painted rooms: in the game, all but the 11 triangles** (`design/rooms/painted/README.md` has the state and the next steps). The owner finds the
 rendered rooms empty and too plastic. Decided: Nano Banana 3 paints every room over its plan, in a futuristic space station look, with
 unique features from the room's name; one painting per room, turned as it is. 41 rooms were painted in the slanted view of the rendered
 ones; then the owner had a better idea: **seen from straight above, all walls leaning outwards**, so that nothing is covered and turned
 rooms look right. Points and type become one badge, always upright in the top left. Painted: everything but the 11 triangles; doors sit
-in the walls; next: make the game's pictures from them and load those.
+in the walls. `painted/game.py` makes the game's pictures. The triangles keep their rendered pictures until their shapes are decided.
 Triangles: tubes and soft shapes were rejected; proposed, not decided: true 45 degree triangles with new cells, doors only on straight walls
 (`painted/triangles/`). Changes the deck and the placement rule (two slants may share a cell).
 

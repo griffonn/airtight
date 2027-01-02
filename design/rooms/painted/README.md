@@ -1,4 +1,4 @@
-# Painted rooms, seen from straight above: all but the triangles done, not in the game yet
+# Painted rooms, seen from straight above: in the game, all but the triangles
 
 **The owner's idea (`top-rooms.jpg`, `top-station-9.jpg`, `top-station-11.jpg`): see every room from straight above, with all walls leaning outwards.**
 The top of a wall lies on the room's outline and the floor is smaller, so nothing covers a neighbour, no depth pictures are needed,
@@ -29,8 +29,12 @@ docking tubes and soft, rounded shapes ("I prefer straight lines"). Proposed:
   from afar. The first ones were plates drawn over the wall, and the owner found them stuck on. All 68 paintings have the new doors:
   `retouch.py` put them into the finished paintings and had only the doors painted in. Three rooms were changed a little more, so that the big
   thing does not cover a door (Gold Foil Drum, Algae Horseshoe) and no window looks like a door (Split-Level Sublet). Look for both after painting.
-- Then: make the pictures for the game; take the depth pictures out of `src/web/art/`; draw the rooms with round or slanted walls also in
-  their exact cells (`-fit`), for when neighbours are close; keep marks off the one big thing where possible.
+- `game.py` makes the game's pictures: `../sprites/` and `../sprites.json`, all orientations with upright marks, in under a minute. Run it after any change
+  of a painting, points or icons (`signs.cjs` first). Painted rooms have no depth picture; `src/web/art/pictures.ts` treats them as flat.
+  Round rooms also get a `-fit` picture that follows their cells, for close neighbours: its new walls come from the plan, so now and then a
+  thing is cut at a corner.
+- Left: the 11 triangles still show their rendered pictures, seen from an angle with high walls. When they are painted: remove
+  `sprites/depth/`, the depth in `pictures.ts` and its check in `test/web/pictures.test.ts`.
 - Spent so far: about $12.68 in all, and perhaps a few calls that were cut off. `paint.py` stops at `LIMIT`.
 
 Everything below is about the **earlier, slanted view**: 41 paintings in `raw/`, plans by `guide.py`, pictures by `finish.py`. It can go

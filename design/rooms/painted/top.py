@@ -26,10 +26,11 @@ def rings(poly, depths):
     return [list((poly.buffer(-d, join_style=2, mitre_limit=20) if d else poly).exterior.coords)[:-1] for d in depths]
 
 
-def draw(room):
+def draw(room, fit=False):
+    """The plan and its origin; `fit`: following the cells exactly, for when neighbours need the cells it bulges into."""
     o = room['orientations'][0]
     fill, ink = FILL[room['type']], '#1a2130'
-    poly = S.outline(o, room['id'])
+    poly = S.outline(o, room['id'], fit)
     xs, ys = [p[0] for p in poly.exterior.coords], [p[1] for p in poly.exterior.coords]
     ex = [(x + a, y + b) for x, y in o['exhaust'] for a in (0, 1) for b in (0, 1)] and firing(o)
     flame = .36

@@ -26,7 +26,10 @@ describe('room pictures', () => {
         for (const k of pictureOf(key)?.needs ? [key, `${key}-fit`] : [key]) {
           expect(pictureOf(k), k).toBeDefined();
           expect(existsSync(new URL(`${k}.webp`, sprites)), k).toBe(true);
-          expect(existsSync(new URL(`depth/${k}.png`, sprites)), k).toBe(true);
+          // Flat if painted, else rendered with a depth picture.
+          const id = key.slice(0, key.lastIndexOf('-'));
+          const painted = id !== 'cracked-cupola' && existsSync(new URL(`../painted/top/${id}.webp`, sprites));
+          expect(existsSync(new URL(`depth/${k}.png`, sprites)), k).toBe(!painted);
         }
       }
     }
