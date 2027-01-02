@@ -1,8 +1,7 @@
-# Handoff: where the game stands (2027-01-01)
+# Handoff: where the game stands (2027-01-02)
 
 Airtight is a digital-only board game for 2 to 4 players: build a space station out of rooms. **The rules and the engine
-are well advanced. A first playable browser UI exists** (2027-01-01), with
-the pictures of the rooms on the shelf and the board. No person has played it yet.
+are well advanced. A playable browser UI exists**, with the room pictures and the icons in it. No person has played it yet.
 
 ## Readiness
 
@@ -42,9 +41,19 @@ saved game is in `localStorage`. `pnpm dev` runs it; `pnpm build` writes static 
 | `play/` | shelf, price tags, turn actions, pass-the-device screen |
 | `info/` | setup, players, contracts, log, rules screen, end scores |
 
-The controller is covered by `test/web/`. The screens were checked only by scripted play and screenshots.
+The controller and the choice of pictures are covered by `test/web/`. The screens were checked only by scripted play and
+screenshots, on a desktop and at phone size.
 
-Working order from the owner: a playable interface with good UX first; **visuals later**.
+Layout (`style.css` places the parts):
+- The shelf is one row under the station, with the tubes as three rows in its last place. On a phone the row scrolls
+  sideways. Both are the owner's choice.
+- Left: the turn, the held piece or the news, and the buttons. Right: players, contracts, demand, log.
+- A shelf card is the room's picture (lying down if it is tall), name, airtight bonus and price. Type, points and
+  neighbour marks are only in the picture and its tooltip.
+- Yellow bars mark open hatches, because doors in front and side walls are hard to see. On the board the picture is
+  otherwise covered only by what it cannot show: hatch states, the airtight tick, tomatoes, a rival's latest pieces.
+
+The owner asked for a user-friendly UI: plain prompts that say what to do now, and no keyboard hints on touch screens.
 
 ## Marks (art): in the UI, except the textures
 
@@ -85,7 +94,7 @@ What the owner decided:
 
 Checked: every plan (`check.py`), and the joins in 24 stations from bot games (`compose.py`): all doors meet, and
 the only gaps are slivers of about 2 px where a few round walls meet a neighbour (Porthole Rotunda most).
-Not checked: `rooms.blend` has not been opened since it was saved, and nobody has tried the pictures in the game.
+Not checked: `rooms.blend` has not been opened since it was saved.
 The owner approved the look on samples and has the full sheets; no comments on those yet.
 
 If the deck changes, the pictures of the changed rooms must be made again (about 25 minutes for all, on 4 cores).
@@ -137,18 +146,14 @@ Candidates for another point: Salvaged Booster Block and Condemned Grain Silo (s
 **Make it a game** (order is a suggestion)
 - Call tubes corridors in the UI and rules texts (ask the owner first: only the story is decided).
 - Play the browser version and fix what feels wrong. Run it with `pnpm dev`; `pnpm build` writes static files to `dist/`.
-- Known gaps: labels are tiny on large fitted stations (zoom in to read them); the phone layout is
-  one long page; every turn needs End turn (kept so that Undo works).
+- Known gaps: the painted marks are small on large fitted stations (zoom in to read them); a held piece is drawn over the
+  walls in front of it until it is placed; every turn needs End turn (kept so that Undo works); on a phone not all rooms
+  are in sight while setting prices.
 - Hard bot: in the browser it gets 1.5 s per move and 2 s for tags, less than in balance tests.
-- The shelf is one row under the station (the owner's choice), with the tubes at its end; on a phone the row scrolls
-  sideways.
-  The turn, the held piece and the buttons are on the left; `style.css` places the parts.
-- Room pictures are in: a shelf card is the room's picture (lying down if it is tall), name, bonus and price. Yellow bars
-  mark the hatches, because doors in front and side walls are hard to see. Type, points and neighbour marks are only in
-  the picture and its tooltip. Known limits: a held piece is drawn over the walls in front of it until it is placed; on a
-  large fitted station the painted marks get small.
 - Animations: rooms docking, coins paid, sealing bonuses, tomatoes growing, end scoring.
-- Sound and tutorial (a short rules screen and save/resume exist).
+- Sound.
+- Proposed to the owner, not decided: a guided first round for new players, and ending the turn by itself when nothing is
+  left to do (with a moment to undo).
 
 **Tidy up**
 - The view gives a player's tomato total only; the UI works out the per-garden counts itself (`src/web/core/game.ts`).
