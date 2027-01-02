@@ -1,47 +1,59 @@
-# Painted rooms: a trial
+# Painted rooms: half done, not in the game
 
-Ten rooms repainted by Nano Banana 3 over the Blender pictures, because the rendered ones feel empty and plastic. One medium
-and one large room per type, in their first orientation only. **Not in the game**: a look for the owner to judge.
+**Paused by the owner.** The plan: every room, the hub and the corridors painted by Nano Banana 3 over plans rendered in Blender,
+because the Blender pictures (`../sprites`, still in the game) feel empty and plastic to the owner.
+
+Done: 37 of 75 rooms have a painting in `raw/` (all quarters, all gardens, 7 tanks). Only the quarters and a few gardens were looked
+at, and Coffin Bunk was painted again after a bad first try and not looked at since.
+To do: the other 38 rooms, the hub and 3 corridors (about $3); look at all; run `finish.py`, which makes `board/`; then point
+`src/web/art/choose.ts`, `src/web/art/pictures.ts` and `test/web/pictures.test.ts` from `design/rooms/sprites` to
+`design/rooms/painted/board`. This was typechecked, but not yet tried in the game or checked for seams with `compose.py`.
+Spent so far: about $4.04 in all, and perhaps a few calls that were running when it stopped.
 
 | File | Is |
 |---|---|
-| `sheet.jpg` | each room before and after |
-| `sheet-by-name.jpg` | the same for four gardens painted from their names (second round) |
-| `rotation-test.jpg` | one room turned a quarter, in three ways (third round) |
-| `station.jpg` | the first ten put together as on the board, at the board's size, with rendered corridors (the hub is one of them) |
-| `sprites/<room>-0.webp` | same size and outline as in `../sprites`, so it could replace that file |
-| `sprites/<room>@2x.webp` | twice as large, for zooming in |
-| `raw/` | the paintings as they came |
-| `rooms.json` | what should be in each room: the part of the prompt to change. Empty: painted from its name |
+| `board/<room>-<t>.webp`, `-fit.webp`, `board/depth/`, `board/sprites.json` | what the game is to load, made by `finish.py` (not in the repository yet); same format as in `../README.md` |
+| `raw/<room>.webp` | the painting as it came: the only part that costs money to make again |
+| `sheets/` | overviews per type, as far as done |
+| `sprites/`, `sheet.jpg`, `sheet-by-name.jpg`, `station.jpg` | the earlier trials, before the futuristic look |
+| `wishes.json` | extra words in the prompt for single rooms |
+| `rotation-test.jpg` | the trial of painting the other orientations |
 
-How: `guide.py` renders the room at twice the size, with and without marks. `paint.py` sends the one with marks to the model,
-which keeps walls, doors and marks in place. `finish.py` lays the painting over the guide (it was at most 1.5 px off), cuts it
-to the outline and puts the rendered marks back, so numbers and icons are exact. `station.py` puts a station together.
+## What the owner decided
+- A hand-painted look (gouache and ink), full of things. **Each room has its own features, from its name**, within the mood of its type.
+- Unmistakably a space station of the future, also where the name is homely.
+- **For now one painting per room, turned as it is**, marks included, so a turned room shows its number sideways or upside down.
+  To be reconsidered later: painting the turned rooms did not work well enough (below).
 
-Run `export.ts`, `floors.py` and `signs.cjs` first (see `../README.md`), and `pip install opencv-python-headless`. `finish.py` uses `raw/`;
-after a new painting, copy it there from `../build/painted/raw`. `paint.py` needs `GAI_API_KEY` and stops at $1.66 in all (`LIMIT`).
+## How
+1. `guide.py` renders each empty room with doors and marks, in its first orientation, at twice the board's size.
+2. `paint.py` sends that plan to the model with the prompt: the style, the room's name as the idea, and a mood per type (`MOOD`).
+   It keeps walls, doors and marks where they are. Needs `GAI_API_KEY`, and stops at `LIMIT` dollars.
+3. `finish.py` lays the painting over the plan, cuts it to the outline, puts the rendered marks back (so numbers and icons are
+   exact) and turns it. It reports paintings that moved a wall or door with LOOK; **look at the sheets too**.
 
-**Second round, by name:** the owner wants each room to have its own features, from its name, within the mood of its type. The prompt
-now gives the name as the idea (never to be written in the picture) and a short mood per type (`MOOD` in `paint.py`), and the
-guide has no furniture. Each room gets one big thing of its own. Done for four gardens; moods for the other types are written but not tried.
-Watch for: the big thing may fill a gap in the room's shape or rise over the back wall. Bent Croquet Hoop took three tries and a
-`--note` to lay the hoop low; the prompt now forbids both, but look at every picture before cutting it.
+Turning also turns how far walls rise (the depth), so turned rooms overlap their neighbours rightly. Rooms with round or slanted
+walls need a second picture that follows the cells (`-fit`, when neighbours are close): the same painting, with the new walls taken
+from the plan in the painting's colours. A big thing in the middle can be cut by such a wall.
 
-**Third round, futuristic look and rotation:** the prompt now asks that at least half of what is seen is space technology. Tried on
-Leaky Rice Paddy only, and it works; the other 13 rooms were painted before that.
-The other orientations are painted with the finished first one as reference (`paint.py --t 1,2,3`). **Not solved yet**; a quarter turn gave:
+To change a room: put a wish in `wishes.json` if needed, then
+```
+node design/rooms/export.ts && python3 design/rooms/floors.py && node design/rooms/signs.cjs     # once; see ../README.md
+python3 design/rooms/painted/guide.py <id>          # about 5 to 20 s per picture
+python3 design/rooms/painted/paint.py <id>          # paid, about $0.07
+python3 design/rooms/painted/finish.py <id>
+node design/rooms/stations.ts && python3 design/rooms/compose.py --sprites design/rooms/painted/board --meta design/rooms/painted/board/sprites.json --draw 4,13
+```
+After a change of points or icons only, `guide.py` and `finish.py` are enough: the marks are put on afterwards.
+Also needed: `pip install opencv-python-headless`.
+
+## Painting the turned rooms: tried, not solved
+A quarter turn of Leaky Rice Paddy, with its finished painting as reference (`rotation-test.jpg`):
 
 | Try | Outline and doors | Things upright | Cost |
 |---|---|---|---|
-| Nano Banana 3, with the painting rotated as a map | doors wrong | no: plants and robot on their side or head | $0.08 to $0.10 |
-| Nano Banana 2 Lite (`--model lite`), no map | wrong, also for a half turn | yes | $0.035 |
-| Nano Banana 3 at 1K (`--model nb3-1k`), no map | right | robot yes, half of the plants no; one icon too many | $0.07 |
+| Nano Banana 3, with the painting rotated as a map | doors wrong | no | $0.08 to $0.10 |
+| Nano Banana 2 Lite, no map | wrong | yes | $0.035 |
+| Nano Banana 3 at 1K, no map | right | robot yes, half of the plants no; one icon too many | $0.07 |
 
-Not tried: as reference only the things, cut out on a plain ground, so that there is no room to copy; or a list of them in words.
-The turned pictures are not kept as sprites.
-
-Cost: $1.66 in all, counted from the tokens used and listed prices; about $0.07 per picture at 2K.
-
-Open:
-- The other orientations: see the third round.
-- The `-fit` pictures of round and slanted rooms, the hub and corridors, and small rooms (not tried).
+Not tried: as reference only the things, cut out on a plain ground, so that there is no room to copy.

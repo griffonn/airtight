@@ -1,19 +1,15 @@
-"""Paints the rooms of rooms.json over their guides with Nano Banana 3, and stops before the budget is passed.
-  GAI_API_KEY=... python3 design/rooms/painted/paint.py --only id,id [--note "extra wish"]
-Raw pictures go to build/painted/raw/<id>-<n>.png, what each cost to build/painted/costs.jsonl."""
-import argparse, base64, io, json, os, threading, urllib.request
+"""Paints rooms from their names over the plans of guide.py with Nano Banana 3, and stops before the budget is passed.
+  GAI_API_KEY=... python3 design/rooms/painted/paint.py [id ...]      without ids: every room that has no painting in raw/ yet
+The newest painting of a room goes to raw/<id>.webp, all of them to build/painted/raw/, what each cost to build/painted/costs.jsonl.
+Look at every painting, and paint those again that moved a wall or door. Extra wishes for a room are in wishes.json."""
+import base64, io, json, os, sys, threading, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 here = os.path.dirname(os.path.abspath(__file__))
 out = f'{os.path.dirname(here)}/build/painted'
-# Dollars per million tokens: in, picture out, words and thoughts out. And the size asked for, and what to hold back per running call.
-MODELS = {
-    'nb3': ('gemini-nano-banana-3', 1.5, 30, 7.5, '2K', .09),
-    'nb3-1k': ('gemini-nano-banana-3', 1.5, 30, 7.5, '1K', .07),
-    'lite': ('gemini-3.1-flash-lite-image', .25, 30, 1.5, '1K', .04),       # Nano Banana 2 Lite
-}
-LIMIT = 1.66                          # dollars in all (5 + 2 NIS, with room for the exchange rate)
-RATIOS = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9']
+MODEL = 'gemini-nano-banana-3'
+LIMIT, RESERVE = 9.6, .09             # dollars in all, with what the trials cost; held back per running call
+RATIOS = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9', '4:1', '1:4']
 BACK = '#10182a'
 STYLE = """Repaint this room of a board game as a beautiful, richly detailed hand-painted illustration.
 The setting: a ramshackle, lovable space station of the FUTURE, built from second-hand parts. Cosy, lived-in, funny, a little worn.
@@ -31,17 +27,17 @@ middle, in natural irregular groups of different size, so that no large part of 
 Keep EXACTLY as in the picture, at the same pixel positions:
 - the outline of the room and its walls, the framing, the camera (straight from the front, high above; no other perspective), the dark empty background;
 - every white sliding door with cyan light, its position, size and shape, and the space right in front of it free;
+- the scale: a door is just wide enough for one person, size all things by that;
 - any engine nozzles outside the walls;
 - the number in the cream circle, the icon in its circle, and the green or pink plate in the middle (if any): flat, sharp, fully visible, with nothing on them.
-Furniture that is there may be replaced by better versions of the same kind, in about the same place.
 The room's main colour stays {colour}: walls and floor clearly read as that colour at thumbnail size, with other colours as accents.
 Everything dark around the room is outer space, also a dark gap between two arms of a room: it is NOT floor. Leave it dark and empty,
 with the same size. Nothing may rise above the back wall into the dark: draw tall things lower. A big thing must fit on the floor that is there; if the room is narrow, lay it along the room or bend it around the corner.
 No people. No text or letters or other numbers anywhere. Nothing crosses the outer edge of the walls.
 
 This room: """
-COLOUR = {'quarters': 'blue (periwinkle)', 'garden': 'green', 'tank': 'pale sea green / mint', 'engine': 'rust orange', 'reactor': 'lilac purple'}
-# For rooms whose text in rooms.json is empty: the name is the brief, the type gives the common mood.
+COLOUR = {'quarters': 'blue (periwinkle)', 'garden': 'green', 'tank': 'pale sea green / mint', 'engine': 'rust orange', 'reactor': 'lilac purple', 'hull': 'cool light grey'}
+# The name is the brief, the type gives the common mood.
 BY_NAME = """a {kind} called "{name}".
 Take the name literally and seriously as the idea of the room, and let it decide everything: what is the one big, surprising, funny
 thing that only a room of this name would have? Make that thing large and unmistakable, built into the room, so that someone who sees the
@@ -56,6 +52,13 @@ MOOD = {
     'tank': ('tank room', 'liquid under pressure, barely held in; pipes, gauges, wet tiles, reflections, patches.'),
     'engine': ('engine room', 'heat, noise, grease and misplaced confidence; worn metal, glowing things, tools left where they fell.'),
     'reactor': ('reactor room', 'humming energy nobody quite understands; strange glows, cables, dials, improvised safety.'),
+}
+HULL = {
+    'hub': """the hub, the heart of the station, where all its ways meet: the first module that everything else was bolted to. One big thing:
+a round docking and control column with glowing rings and a small holographic model of the station. Round it a few homely traces of the crew.""",
+    'corridor': """a plain connecting corridor between rooms, so, other than asked above, it stays QUIET and mostly empty, calmer than any room: hull panels, a
+walkway with worn floor markings, handrails, cable trunks and pipes along the walls, small light strips, and at most two or three small funny
+things that somebody left there.""",
 }
 lock, running = threading.Lock(), 0
 
@@ -84,82 +87,70 @@ def brief(room):
     return json.load(open(f'{here}/rooms.json'))[room['id']] or BY_NAME.format(kind=kind, name=room['name'], mood=mood)
 
 
-TURNED = """The first picture is the floor plan to paint over. The second picture is a finished painting of the SAME room, before the room was turned
-{turn}. Paint the first picture so that it is clearly the same room after the turn, in the same hand-painted ink and gouache style,
-with the same palette and light.
-
-From the FIRST picture, at exactly its pixel positions: the outline of the room, every wall, every white door with cyan light (no more and no
-fewer doors, each facing the way it does there), the number in its circle, the icon in its circle and the green or pink plate, with their
-contents unchanged. The dark areas are outer space, also a gap between two arms of the room: leave them dark, empty and the same size.
-From the SECOND picture: the things in the room. The same one big thing, the same machines, characters, plants and small things, with the same
-design and colours, and as many of them. Ignore its outline, doors and marks.
-Arrange those things anew for the turned floor: {sides}. Free floor lies before each door.
-
-The camera did NOT turn. Every thing stands upright, seen from the front and from high above, exactly as in the second picture: plants grow
-towards the top of the picture, characters stand on their feet, water falls down, lamps hang from the top, portholes are only in back walls.
-Nothing lies on its side or upside down. Nothing rises above the back walls. No people, no text."""
-TURN = {
-    1: ('a quarter clockwise', 'what stood at the back is now along the right side, the left side came to the back, the right side to the front'),
-    2: ('half around', 'what stood at the back is now at the front, what stood left is now right, and the other way round'),
-    3: ('a quarter counterclockwise', 'what stood at the back is now along the left side, the right side came to the back, the left side to the front'),
-}
 
 
-def finished(room):
-    im = Image.open(f"{here}/sprites/{room['id']}@2x.webp").convert('RGBA')
-    flat = Image.new('RGB', im.size, BACK)
-    flat.paste(im, mask=im)
-    return flat
+def brief(room):
+    wishes = json.load(open(f'{here}/wishes.json'))
+    if room['type'] == 'hull':
+        text = HULL['hub' if room['id'] == 'hub' else 'corridor']
+    else:
+        kind, mood = MOOD[room['type']]
+        text = BY_NAME.format(kind=kind, name=room['name'], mood=mood)
+    if len(room['orientations'][0]['cells']) <= 4 and room['type'] != 'hull':
+        text += '\nThis room is small: few things, drawn large and clear, rather than many tiny ones.'
+    return text + ('\n' + wishes[room['id']] if room['id'] in wishes else '')
 
 
-def paint(room, note, t, model):
-    name, cost_in, cost_image, cost_words, size, reserve = MODELS[model]
+def paint(room):
     global running
-    key = room['id'] + (f'-{t}' if t else '')
+    key = room['id']
     with lock:
-        if spent() + (running + 1) * reserve > LIMIT:
+        if spent() + (running + 1) * RESERVE > LIMIT:
             return print(key, 'skipped: budget')
         running += 1
     try:
-        im = Image.open(f"{out}/sprites/{key}-marked.webp").convert('RGBA')
+        im = Image.open(f'{out}/guides/{key}.webp').convert('RGBA')
         ratio, (W, H) = frame(im.width + 40, im.height + 40)
         guide = Image.new('RGB', (W, H), BACK)
         guide.paste(im, ((W - im.width) // 2, (H - im.height) // 2), im)
-        pictures = [guide, finished(room)] if t else [guide]
-        text = TURNED.format(turn=TURN[t][0], sides=TURN[t][1]) + ('\n' + note if note else '') if t else STYLE.format(colour=COLOUR[room['type']]) + brief(room) + ('\n' + note if note else '')
-        body = {'contents': [{'parts': [*map(inline, pictures), {'text': text}]}],
-                'generationConfig': {'responseModalities': ['IMAGE'], 'imageConfig': {'aspectRatio': ratio, 'imageSize': size}}}
-        req = urllib.request.Request(f'https://generativelanguage.googleapis.com/v1beta/models/{name}:generateContent', json.dumps(body).encode(),
+        text = STYLE.format(colour=COLOUR[room['type']]) + brief(room)
+        # As sharp as the guide is enough.
+        body = {'contents': [{'parts': [inline(guide), {'text': text}]}],
+                'generationConfig': {'responseModalities': ['IMAGE'], 'imageConfig': {'aspectRatio': ratio, 'imageSize': '1K' if W * H < 1.1e6 else '2K'}}}
+        req = urllib.request.Request(f'https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent', json.dumps(body).encode(),
                                      {'Content-Type': 'application/json', 'x-goog-api-key': os.environ['GAI_API_KEY']})
-        try:
-            res = json.load(urllib.request.urlopen(req, timeout=280))
-        except urllib.error.HTTPError as e:
-            return print(room['id'], e.code, e.read().decode()[:600])
+        for wait in (10, 25, 0):
+            try:
+                res = json.load(urllib.request.urlopen(req, timeout=280))
+                break
+            except urllib.error.HTTPError as e:
+                if e.code not in (429, 500, 503) or not wait:
+                    return print(key, e.code, e.read().decode()[:400])
+                time.sleep(wait)
         u = res['usageMetadata']
         image = sum(d['tokenCount'] for d in u.get('candidatesTokensDetails', []) if d['modality'] == 'IMAGE')
         words = u.get('candidatesTokenCount', 0) - image + u.get('thoughtsTokenCount', 0)
-        usd = (u['promptTokenCount'] * cost_in + image * cost_image + words * cost_words) / 1e6
+        usd = (u['promptTokenCount'] * 1.5 + image * 30 + words * 7.5) / 1e6
         with lock:
-            open(f'{out}/costs.jsonl', 'a').write(json.dumps({'id': key, 'model': name, 'usd': usd, 'usage': u}) + '\n')
-        os.makedirs(f'{out}/raw', exist_ok=True)
+            open(f'{out}/costs.jsonl', 'a').write(json.dumps({'id': key, 'usd': usd, 'usage': u}) + '\n')
         pictures = [p['inlineData'] for p in res['candidates'][0].get('content', {}).get('parts', []) if 'inlineData' in p and not p.get('thought')]
         if not pictures:
-            return print(room['id'], 'no picture', json.dumps(res)[:400])
-        n = next(n for n in range(99) if not os.path.exists(f"{out}/raw/{key}-v{n}.png"))
+            return print(key, 'no picture', json.dumps(res)[:400])
         got = Image.open(io.BytesIO(base64.b64decode(pictures[-1]['data']))).convert('RGB')
-        got.save(f"{out}/raw/{key}-v{n}.png")
-        print(f"{key}-v{n} {got.size} {ratio} ${usd:.3f}, in all ${spent():.3f}")
+        os.makedirs(f'{out}/raw', exist_ok=True)
+        n = next(n for n in range(99) if not os.path.exists(f'{out}/raw/{key}-n{n}.png'))
+        got.save(f'{out}/raw/{key}-n{n}.png')
+        got.save(f'{here}/raw/{key}.webp', quality=84)
+        print(f'{key}-n{n} {got.size} ${usd:.3f}, in all ${spent():.2f}', flush=True)
     finally:
         with lock:
             running -= 1
 
 
 if __name__ == '__main__':
-    ap = argparse.ArgumentParser()
-    ap.add_argument('--only', required=True); ap.add_argument('--note', default='')
-    ap.add_argument('--t', default='0', help='1,2,3: turn the finished first orientation (finish.py) by so many quarters')
-    ap.add_argument('--model', default='nb3', choices=MODELS)
-    arg = ap.parse_args()
-    rooms = [r for r in json.load(open(f'{os.path.dirname(here)}/rooms.json')) if r['id'] in arg.only.split(',')]
-    with ThreadPoolExecutor(10) as pool:
-        list(pool.map(lambda job: paint(job[0], arg.note, job[1], arg.model), [(r, int(t)) for r in rooms for t in arg.t.split(',')]))
+    ids = sys.argv[1:]
+    rooms = [r for f in ('hull', 'rooms') for r in json.load(open(f'{os.path.dirname(here)}/{f}.json'))]
+    rooms = [r for r in rooms if (r['id'] in ids if ids else not os.path.exists(f"{here}/raw/{r['id']}.webp"))]
+    rooms = [r for r in rooms if os.path.exists(f"{out}/guides/{r['id']}.json")]
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(paint, rooms))
