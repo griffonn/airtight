@@ -9,12 +9,12 @@ export function winners(snap: Snapshot): number[] {
   return snap.scores.flatMap((s, seat) => (s.total === best ? [seat] : []));
 }
 
-export function showOver(parent: HTMLElement, snap: Snapshot, again: () => void, newGame: () => void): HTMLDialogElement {
+export function showOver(parent: HTMLElement, snap: Snapshot, again: (() => void) | null, leave: () => void, leaveLabel = 'New game'): HTMLDialogElement {
   const names = snap.setup.seats.map((s) => escapeHtml(s.name));
   const won = winners(snap);
   const title = won.length > 1
     ? `Shared victory: ${won.map((s) => names[s]).join(' and ')}`
-    : snap.setup.seats[won[0]!]!.name === 'You' ? 'You win!' : `${names[won[0]!]} wins!`;
+    : won[0] === snap.you ? 'You win!' : `${names[won[0]!]} wins!`;
   const cls = (seat: number) => (won.includes(seat) ? ' class="win"' : '');
   const dialog = openDialog(parent, `
     <h2>${title}</h2>
@@ -27,11 +27,11 @@ export function showOver(parent: HTMLElement, snap: Snapshot, again: () => void,
       <tfoot><tr><th>Total</th>${snap.scores.map((score, s) => `<td${cls(s)}>${score.total}</td>`).join('')}</tr></tfoot>
     </table>
     <p class="actions">
-      <button class="primary" data-again>Play again, same seats</button>
-      <button data-new>New game</button>
+      ${again ? '<button class="primary" data-again>Play again, same seats</button>' : '<span class="dim">The host can start another game.</span>'}
+      <button data-new>${leaveLabel}</button>
       <button data-close>Look at the stations</button>
     </p>`);
-  dialog.querySelector<HTMLElement>('[data-again]')!.onclick = again;
-  dialog.querySelector<HTMLElement>('[data-new]')!.onclick = newGame;
+  if (again) dialog.querySelector<HTMLElement>('[data-again]')!.onclick = again;
+  dialog.querySelector<HTMLElement>('[data-new]')!.onclick = leave;
   return dialog;
 }

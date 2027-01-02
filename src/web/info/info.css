@@ -68,3 +68,14 @@
 @media (min-width: 1001px) and (max-width: 1300px) and (max-height: 760px) {
   .info > h3, .info > .log { display: none; }
 }
+
+.setup .seat .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.setup .invite { display: flex; gap: 8px; }
+.setup .invite input { flex: 1; min-width: 0; }
+#net { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 12px; background: var(--panel); border-bottom: 2px solid var(--accent); }
+#net[hidden] { display: none; }
+/* The table fills what the notice leaves. */
+@media (min-width: 1001px) {
+  #app:has(> #table) { display: flex; flex-direction: column; height: 100vh; }
+  #app > #table { flex: 1; min-height: 0; height: auto; }
+}

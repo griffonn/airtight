@@ -11,9 +11,23 @@ export interface Setup {
 
 /**
  * tags: a human must put price tags. turn: a human plays a turn. handoff: pass the device to `actor` before their secret
- * tags are shown. bot: a bot is thinking or acting. over: the game has ended.
+ * tags are shown. bot: a bot is thinking or acting. remote: people on other devices have to tag or play. over: the game has
+ * ended.
  */
-export type Waiting = 'tags' | 'turn' | 'handoff' | 'bot' | 'over';
+export type Waiting = 'tags' | 'turn' | 'handoff' | 'bot' | 'remote' | 'over';
+
+/** A move on its way to the host. `at`: how many actions the sender had seen. */
+export type Move =
+  | { readonly kind: 'tags' | 'act'; readonly at: number; readonly action: Action }
+  | { readonly kind: 'undo'; readonly at: number };
+
+/** The whole game as the host tells it. Small enough to send after every change, so nothing can get out of step. */
+export interface Shared {
+  readonly setup: Setup;
+  readonly actions: readonly Action[];
+  /** Seats whose tags the host holds back until everyone has chosen. */
+  readonly tagged: readonly number[];
+}
 
 export interface LogEntry {
   readonly round: number;
@@ -29,10 +43,16 @@ export interface Snapshot {
   readonly setup: Setup;
   /** What the viewer may see. */
   readonly view: GameView;
-  /** Whose eyes: the human acting, else the last human who did, else seat 0. */
+  /** Whose eyes: online, this device's seat; else the human acting, else the last human who did, else seat 0. */
   readonly viewer: number;
-  /** Whose decision it is; -1 when over. */
+  /** Whom to call "you": online, this device's seat; else the seat named "You"; -1 if none. */
+  readonly you: number;
+  /** Whose decision it is; -1 when over. While people tag at once online: the viewer, then the first who is not done. */
   readonly actor: number;
+  /** Whose station to show unless the player picks another: the actor's during turns, else the viewer's. */
+  readonly shown: number;
+  /** tagged[seat]: whether the seat has chosen its tags in the tag phase going on. */
+  readonly tagged: readonly boolean[];
   readonly waiting: Waiting;
   /** The actor's legal actions when waiting is 'turn'; otherwise empty. */
   readonly legal: readonly Action[];

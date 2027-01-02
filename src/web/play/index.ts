@@ -54,7 +54,7 @@ export const mountPlay: Mount = (el, ui) => {
     if (s.waiting !== 'turn') return s.waiting === 'over' ? 'the game is over' : 'on your turn';
     const me = s.view.players[s.actor]!;
     if (me.freeTubes === 0) {
-      if (s.view.tubeBought) return 'one tube bought this turn';
+      if (s.view.tubeBought) return 'one corridor bought this turn';
       if (me.coins < s.config.tubeCost) return `needs ${s.config.tubeCost} coins`;
       if (s.config.tubeTakesAction && s.view.actionsLeft === 0) return 'Action already used this turn';
     }
@@ -83,6 +83,7 @@ export const mountPlay: Mount = (el, ui) => {
       return `${won.join(' and ')} won with ${best} points. The Scores button has the breakdown.`;
     }
     if (waiting === 'bot') return 'Wait for your turn. News appears under the board.';
+    if (waiting === 'remote') return view.phase === 0 ? 'Your prices are in. They are revealed when everyone is ready.' : 'Wait for your turn. News appears under the board.';
     if (waiting === 'handoff') return 'Pass the device.';
     if (waiting === 'tags') return 'Give each room a secret price, using 1 to 5 once each.';
     if (selection.get().held) {
@@ -92,18 +93,20 @@ export const mountPlay: Mount = (el, ui) => {
     }
     if (view.actionsLeft > 0) {
       return view.mayEndTurn
-        ? 'Extra action: build, buy a tube or scavenge, or just end your turn.'
-        : `Do one: build a room (${touch() ? 'tap' : 'click'} it below), buy a tube, or scavenge for coins.`;
+        ? 'Extra action: build, buy a corridor or scavenge, or just end your turn.'
+        : `Do one: build a room (${touch() ? 'tap' : 'click'} it below), buy a corridor, or scavenge for coins.`;
     }
     const tubes = ([0, 1, 2] as const).some((shape) => !tubeBlocked(s, shape));
-    return tubes ? 'Place a tube if you like, then end your turn.' : 'Done. End your turn, or undo.';
+    return tubes ? 'Place a corridor if you like, then end your turn.' : 'Done. End your turn, or undo.';
   }
 
   function banner(s: Snapshot): string {
     const { view, waiting, actor } = s;
-    const me = actor >= 0 && s.setup.seats[actor]!.name === 'You';
+    const me = actor >= 0 && actor === s.you;
+    const choosing = s.setup.seats.flatMap((seat, i) => (seat.kind === 'human' && !s.tagged[i] ? [who(s, i)] : []));
     const title = waiting === 'over' ? 'Game over'
-      : waiting === 'bot' ? `${who(s, actor)} is ${view.phase === 0 ? 'setting prices' : 'playing'}…`
+      : waiting === 'remote' && view.phase === 0 && choosing.length ? `Waiting for ${choosing.join(', ')} to set prices…`
+      : waiting === 'bot' || waiting === 'remote' ? `${who(s, actor)} is ${view.phase === 0 ? 'setting prices' : 'playing'}…`
         : waiting === 'tags' ? (me ? 'Set your prices' : `${who(s, actor)}: set your prices`)
           : me ? '<b style="color:' + SEAT_COLOURS[actor] + '">Your</b> turn' : `${who(s, actor)}'s turn`;
     const at = view.order.indexOf(actor);
@@ -133,7 +136,7 @@ export const mountPlay: Mount = (el, ui) => {
     const total = price.net < 0 ? `${mine ? 'You earn' : 'Earns'} ${-price.net}` : `Costs ${price.net}`;
     const short = price.net - s.view.players[seat]!.coins;
     // With one human it can only be them.
-    const forWhom = mine || s.setup.seats.filter((x) => x.kind === 'human').length === 1
+    const forWhom = mine || seat === s.you || s.setup.seats.filter((x) => x.kind === 'human').length === 1
       ? '' : ` <span class="dim">(for ${name(s, seat)})</span>`;
     return `<div class="play-price"><span><b class="play-cost">${total}</b>${price.affordable ? '' : ` <b class="bad">(${short} short)</b>`}
         <span class="dim">${parts}</span>${forWhom}</span>
@@ -190,13 +193,13 @@ export const mountPlay: Mount = (el, ui) => {
     const blocked = ([0, 1, 2] as const).map((shape) => tubeBlocked(s, shape));
     // One reason for all three is said once, in the heading.
     const shared = blocked[0] && blocked.every((b) => b === blocked[0]) ? blocked[0] : '';
-    return `<div class="play-card play-tube-card"><div class="play-tube-head dim">Tubes: ${shared || cost}${me.freeTubes > 0 ? ` (${me.freeTubes} left)` : ''}</div>
+    return `<div class="play-card play-tube-card"><div class="play-tube-head dim">Corridors: ${shared || cost}${me.freeTubes > 0 ? ` (${me.freeTubes} left)` : ''}</div>
       <div class="play-tubes">${([0, 1, 2] as const).map((shape) => {
         const isHeld = held?.kind === 'tube' && held.shape === shape;
         return `<button data-tube="${shape}" class="${isHeld ? 'held' : ''}" ${blocked[shape] && !isHeld ? 'disabled' : ''}
           title="${TUBE_NAMES[shape]}: ${blocked[shape] || cost}">
           ${pieceImage(pictureKey({ kind: 'tube', def: shape, orientation: 0 }, s.config.modules), oriented(TUBES[shape]!, 0), TUBE_CELL)}
-          <span>${TUBE_NAMES[shape]!.replace(' tube', '')} <kbd>${6 + shape}</kbd></span></button>`;
+          <span>${TUBE_NAMES[shape]!.replace(' corridor', '')} <kbd>${6 + shape}</kbd></span></button>`;
       }).join('')}</div></div>`;
   }
 
@@ -211,7 +214,7 @@ export const mountPlay: Mount = (el, ui) => {
         </div></div>`;
     }
     if (s.waiting === 'bot') return '';
-    if (s.waiting === 'over') return '<div class="play-bar"><button class="primary" data-do="quit">New game</button></div>';
+    if (s.waiting === 'over') return `<div class="play-bar"><button class="primary" data-do="quit">${ui.online ? 'Leave' : 'New game'}</button></div>`;
     if (s.waiting !== 'turn') return '';
     const me = s.view.players[s.actor]!;
     const mayScavenge = s.legal.includes(SCAVENGE);
@@ -221,7 +224,7 @@ export const mountPlay: Mount = (el, ui) => {
       <div class="play-row">
         <button data-do="scavenge" ${mayScavenge ? '' : 'disabled title="Action already used"'}>Scavenge +${s.config.scavengeCoins} <kbd>S</kbd></button>
         <button data-do="end" class="${mayEnd && !mayScavenge ? 'primary' : ''}" ${
-          mayEnd ? '' : 'disabled title="Build, buy a tube or scavenge first"'}>End turn <kbd>E</kbd></button>
+          mayEnd ? '' : 'disabled title="Build, buy a corridor or scavenge first"'}>End turn <kbd>E</kbd></button>
         <button data-do="undo" ${s.canUndo ? '' : 'disabled'}>Undo <kbd>U</kbd></button>
       </div></div>`;
   }

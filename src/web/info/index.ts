@@ -61,7 +61,7 @@ export const mountInfo: Mount = (el, ui) => {
     const score = snap.scores[seat]!;
     const position = view.order.indexOf(seat);
     let status = '';
-    if (view.phase === 0) status = seat === actor ? 'tagging' : seat < actor ? 'tags done' : '';
+    if (view.phase === 0) status = snap.tagged[seat] ? 'tags done' : seat === actor || snap.waiting === 'remote' ? 'tagging' : '';
     else if (view.phase === 1) status = seat === actor ? 'playing' : position < view.order.indexOf(actor) ? 'has played' : 'to play';
     else status = winners(snap).includes(seat) ? 'winner ★' : '';
     const kind = snap.setup.seats[seat]!.kind;
@@ -74,7 +74,7 @@ export const mountInfo: Mount = (el, ui) => {
         <span title="Coins">${coinMark()} <b>${player.coins}</b></span>
         <button class="score" data-act="breakdown" data-seat="${seat}" aria-expanded="${open.has(seat)}" title="Score if the game ended now"><b>${score.total}</b> points ${open.has(seat) ? '▾' : '▸'}</button>
         <span title="${rooms.airtight} of them airtight">${rooms.count} room${rooms.count === 1 ? '' : 's'} (${rooms.airtight} airtight)</span>
-        ${player.freeTubes ? `<span title="Free tubes">${tubeMark({ hidden: true })} ${player.freeTubes} free tube${player.freeTubes > 1 ? 's' : ''}</span>` : ''}
+        ${player.freeTubes ? `<span title="Free corridors">${tubeMark({ hidden: true })} ${player.freeTubes} free corridor${player.freeTubes > 1 ? 's' : ''}</span>` : ''}
         ${player.tomatoes ? `<span title="Tomatoes, 1 point each">${tomatoMark()} ${player.tomatoes}</span>` : ''}
       </div>
       ${open.has(seat) ? `<table class="breakdown"><caption class="dim">If the game ended now</caption>${SCORE_PARTS.map(([key, label]) =>
@@ -127,6 +127,10 @@ export const mountInfo: Mount = (el, ui) => {
 
   function showScores(snap: Snapshot): void {
     if (el.querySelector('dialog')) return;
+    if (ui.online) {
+      showOver(root, snap, ui.online.again, () => ui.quit(), 'Leave');
+      return;
+    }
     showOver(root, snap, () => {
       requestRematch(snap.setup.seats);
       ui.quit();
@@ -136,7 +140,7 @@ export const mountInfo: Mount = (el, ui) => {
   function render(): void {
     const snap = game.snapshot();
     const rooms = snap.view.players.map((_, seat) => roomsOf(snap, seat));
-    const shown = selection.get().station ?? snap.actor;
+    const shown = selection.get().station ?? snap.shown;
     write('.players', rooms.map((r, seat) => playerCard(snap, seat, r, shown)).join(''));
     write('.goals', goals(snap, rooms));
     write('.log', log(snap));
@@ -161,7 +165,9 @@ export const mountInfo: Mount = (el, ui) => {
     else if (act === 'scores') showScores(game.snapshot());
     else if (act === 'quit') {
       if (game.snapshot().waiting === 'over'
-        || confirm('Leave this game? You can continue it from the start screen until you start another one.')) ui.quit();
+        || confirm(!ui.online ? 'Leave this game? You can continue it from the start screen until you start another one.'
+          : ui.online.again ? 'Leave this game? It stops for everyone until you continue it from the start screen.'
+            : 'Leave this game? The others wait for you. You can come back with the invite link.')) ui.quit();
     } else if (act === 'station') {
       selection.set({ station: selection.get().station === seat ? null : seat });
     } else if (act === 'breakdown') {

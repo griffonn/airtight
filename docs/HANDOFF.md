@@ -12,18 +12,19 @@ are well advanced. A playable browser UI exists**, with the room pictures and th
 | Rules engine | Works, in TypeScript. Not compiled to WASM |
 | Computer players | Greedy and search (MCTS) bots, built for balance testing |
 | Balance | Measured by bots only; under the new tube rule (`fairness/tube-action.md`) |
-| Playable app | First version in `src/web/`: no server, everything runs in the browser. See below |
+| Playable app | First version in `src/web/`: no server of our own, everything runs in the browser. See below |
+| Hosting | `airtight.maybenull.com` on GitHub Pages: CI deploys every push to `main` that passes the checks. Setup: see Working notes |
 | Art, 3D, animation, sound | Rooms painted from above, triangles still from Blender (`design/rooms/`). 2D marks (type colours, icons, textures, bonus and penalty marks) in `design/marks/` (see its README). Both are in the UI. The rest **not started** |
-| Multiplayer | Pass one device around, and bots (easy, normal, hard). Online: **not started** |
+| Multiplayer | Pass one device around, and bots (easy, normal, hard). Online with an invite link, browser to browser: works, not yet tried between real homes. See Online play |
 
 ## The game in brief
 
 - Each round every player secretly tags the 5 rooms on the shelf with prices 1 to 5 ("Stake"). Buying a room pays the
   highest rival tag to that rival and your own tag to the bank. Unsold rooms gather a bounty.
 - Turns go fewest rooms first; of equals, whoever played later in the previous round.
-- On a turn: buy and place a room, buy and place a tube (2 coins), or scavenge 5 coins. Free tubes take no action.
+- On a turn: buy and place a room, buy and place a corridor (2 coins), or scavenge 5 coins. Free corridors take no action.
 - A room with all hatches connected is sealed and pays a bonus by type: quarters (points for the distance to the hub),
-  garden (tomatoes), tank (a free tube), engine (coins), reactor (an extra action).
+  garden (tomatoes), tank (a free corridor), engine (coins), reactor (an extra action).
 - Points come from rooms, neighbour icons, contracts, demanded types, bonuses and coins.
 
 ## The browser UI
@@ -34,18 +35,18 @@ saved game is in `localStorage`. `pnpm dev` runs it; `pnpm build` writes static 
 
 | Part of `src/web/` | Does |
 |---|---|
-| `core/` | the contract (`types.ts`), the game controller (`game.ts`), bots, save, shared geometry and texts |
+| `core/` | the contract (`types.ts`), the game controller (`game.ts`), online play (`online.ts`, `session.ts`, `net.ts`, `trystero.ts`), bots, save, shared geometry and texts |
 | `art/` | the room pictures: which one each piece gets (`choose.ts`), loading and putting a station together (`pictures.ts`) |
 | `marks/` | the icons as HTML strings, with tooltips; the legend is on the rules screen |
 | `board/` | the station: placing, previews, zoom, marks on what a rival placed on their last building turn |
 | `play/` | shelf, price tags, turn actions, pass-the-device screen |
-| `info/` | setup, players, contracts, log, rules screen, end scores |
+| `info/` | setup, lobby and connection notices (`online.ts`), players, contracts, log, rules screen, end scores |
 
 The controller and the choice of pictures are covered by `test/web/`. The screens were checked only by scripted play and
 screenshots, on a desktop and at phone size.
 
 Layout (`style.css` places the parts):
-- The shelf is one row under the station, with the tubes as three rows in its last place. On a phone the row scrolls
+- The shelf is one row under the station, with the corridors as three rows in its last place. On a phone the row scrolls
   sideways. Both are the owner's choice.
 - Left: the turn, the held piece or the news, and the buttons. Right: players, contracts, demand, log.
 - A shelf card is the room's picture (lying down if it is tall), name, airtight bonus and price. Type, points and
@@ -55,13 +56,42 @@ Layout (`style.css` places the parts):
 
 The owner asked for a user-friendly UI: plain prompts that say what to do now, and no keyboard hints on touch screens.
 
+## Online play
+
+For friends, browser to browser, without a server of our own. The owner decided that cheating is not a concern: guests get
+the seed, so they could work out the deck, and the host could see everything.
+
+- `core/online.ts`: one game. The host runs it and the bots; guests send moves and get the whole action list back after
+  every change, which also covers undo and reconnecting. Everyone tags at once; tags stay on the host until all people
+  have chosen.
+- `core/session.ts`: the people around it: lobby, seats, rematch, and giving guests their seat back (by a token kept in
+  their browser, or by name once the game runs).
+- `core/trystero.ts`: the connection (WebRTC, Trystero 0.27.1; public Nostr relays introduce the players). Loaded only for
+  online games. The link is `#join=` + 24 letters: 8 name the meeting place, 16 are its password.
+- **One connection per page load.** Entering a place again from the same page often found nobody on the public relays, so
+  "Try again" and "Leave" reload the page. The stand-in relay used for testing did not show this.
+- The host's save has the code and the seats. After a reload the host continues from the start screen, and guests whose
+  pages are still open return by themselves.
+- Both sides must have the same `RULES_VERSION`, a hash made in `vite.config.ts` of the engine, the rooms and the message
+  code. Other deploys do not disturb a running game.
+
+Checked by `test/web/online.test.ts` and `session.test.ts` (fake network), and by scripted browsers on one machine over the
+real public relays: three players, reloads on both sides, leaving and coming back, a second game, a rematch.
+
+Open:
+- Try it on real networks, above all phone data to home Wi-Fi. Some pairs cannot connect without a TURN relay, which needs
+  a small cloud function to hand out credentials. The player is told to try another network. Add one only if that is common.
+- A guest who never comes back blocks the game: nobody can hand their seat to a bot.
+- Nothing tells a player in another tab that it is their turn.
+
 ## Marks (art): in the UI, except the textures
 
 In `design/marks/` (`README.md` there lists the files and colours; `sheet.png` shows them all): a colour, icon and
 texture per room type, and icons for the sealing bonuses, neighbour points, blocked hatch, bounty, demand and contracts.
 
 What the owner decided:
-- In the story a tube is a **corridor or passage**, not a pipe. Rules, code and UI texts still say "tube".
+- A connecting piece is a **corridor**, not a pipe. The rules and the UI say so; the code, older documents and the rest of
+  this one say "tube" for the same thing.
 - Type icons are flat solid SVG silhouettes; new icons must match that weight (no thin line drawings).
 - A hatch link is two rooms joined through an opening (not a chain); a shared wall is two separate rectangles.
 - Neighbour marks show their actual points (+2, −1), not a bare plus or minus. Other marks have no text.
@@ -72,7 +102,7 @@ How they were made: type icons are hand-written SVG; textures and most other ico
 about $0.92 was used). A Blender set and other attempts were dropped; they are in the branch history of the art pull
 request.
 
-Coins, tomatoes and tubes have no icon of their own: the UI uses the sealing-bonus drawings for them (not yet confirmed
+Coins, tomatoes and corridors have no icon of their own: the UI uses the sealing-bonus drawings for them (not yet confirmed
 by the owner). All contracts share one icon.
 
 Readability was judged from renders and by model reviewers only.
@@ -165,7 +195,6 @@ Candidates for another point: Salvaged Booster Block and Condemned Grain Silo (s
 
 **Make it a game** (order is a suggestion)
 - Decide, build and paint the triangles (see Rooms above).
-- Call tubes corridors in the UI and rules texts (ask the owner first: only the story is decided).
 - Play the browser version and fix what feels wrong. Run it with `pnpm dev`; `pnpm build` writes static files to `dist/`.
 - Known gaps: the marks are small on large fitted stations (zoom in to read them); a held piece is drawn over the
   walls of a triangle in front of it until it is placed; every turn needs End turn (kept so that Undo works); on a phone not all rooms
@@ -187,6 +216,8 @@ Candidates for another point: Salvaged Booster Block and Condemned Grain Silo (s
 ## Working notes
 
 - Checks: `pnpm typecheck`, `pnpm test`, `pnpm build`. CI (`.github/workflows/ci.yml`) runs them on pull requests and pushes to `main`.
+- Hosting setup (done 2027-01-02): in this repo's Settings > Pages, source "GitHub Actions" and custom domain `airtight.maybenull.com`; at Namecheap,
+  a CNAME record `airtight` to `griffonn.github.io`. The main site (`griffonn/maybenull.com`) redirects `/airtight/` there.
 - Use the search bot (MCTS) for balance decisions. Compare rules on the same deals, and do not draw causes from
   comparing long games with short ones: length depends on how a game went.
 - The owner decides rule changes. Reply in English, plainly and briefly, and push back where something seems wrong.

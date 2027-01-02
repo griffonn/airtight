@@ -38,7 +38,7 @@ function legend(): string {
     <p class="legend-types">${types.map((t) => typeLabel(t, { size: 20 })).join(' ')}</p>
     <dl class="legend">
       ${row(types.map((t) => sealIcon(t, { size: 20 })).join(' '), 'Sealing bonuses, in the order of the types above: what a room gives for being airtight.')}
-      ${row(neighbours('link', [1, 2, 3], 2), 'Linked: points for each room of the shown types joined by hatches, directly or through tubes and the hub.')}
+      ${row(neighbours('link', [1, 2, 3], 2), 'Linked: points for each room of the shown types joined by hatches, directly or through corridors and the hub.')}
       ${row(neighbours('touch', [1, 2, 3], 1), 'Shares a wall: points for each room of the shown types sharing a wall.')}
       ${row(neighbours('touch', [-1, -2], 3), 'Shares a wall: points lost for each room of the shown types sharing a wall.')}
       ${row(blockedMark({ size: 20 }), 'Blocked hatch: lose 1 point for each.')}
@@ -47,7 +47,7 @@ function legend(): string {
       ${row(contractMark({ size: 20 }), 'Contract: points for completing a public goal.')}
       ${row(coinMark({ size: 20 }), 'Coins.')}
       ${row(tomatoMark({ size: 20 }), 'Tomatoes, 1 point each.')}
-      ${row(tubeMark({ size: 20 }), 'Tube.')}
+      ${row(tubeMark({ size: 20 }), 'Corridor.')}
     </dl>`;
 }
 
@@ -65,8 +65,8 @@ export function showHelp(parent: HTMLElement): void {
     </ol>
 
     <h3>Your turn</h3>
-    <p>Do one of these: <b>buy a room</b> and place it at once, <b>buy a tube</b> for ${c.tubeCost} coins and place it, or <b>scavenge</b> for +${c.scavengeCoins} coins. Then end your turn.</p>
-    <p><b>Tubes</b> connect rooms. You can buy at most one per turn. Free tubes take no action: place any number of them before or after your action. A free tube is used first.</p>
+    <p>Do one of these: <b>buy a room</b> and place it at once, <b>buy a corridor</b> for ${c.tubeCost} coins and place it, or <b>scavenge</b> for +${c.scavengeCoins} coins. Then end your turn.</p>
+    <p><b>Corridors</b> connect rooms. You can buy at most one per turn. Free corridors take no action: place any number of them before or after your action. A free corridor is used first.</p>
 
     <h3>What a room costs</h3>
     <p>You pay the <b>highest tag another player</b> put on it (to that player; tie: the one next clockwise from you),
@@ -85,7 +85,7 @@ export function showHelp(parent: HTMLElement): void {
     <ul>
       <li>${quarters} at game end, 2 points per room you walk through to reach the hub (max 6).</li>
       <li>${garden} a tomato now, one more at the end of each round, up to hatches + 1. Each tomato is 1 point.</li>
-      <li>${tank} 1 free tube.</li>
+      <li>${tank} 1 free corridor.</li>
       <li>${engine} ${c.engineCoinsPerExhaustCell} coins per exhaust cell.</li>
       <li>${reactor} one extra action this turn (you may skip it).</li>
     </ul>
@@ -98,8 +98,8 @@ export function showHelp(parent: HTMLElement): void {
     <ul>
       <li>Printed points of all your rooms, airtight or not.</li>
       <li>Neighbour icons: the room with the icon scores once for each other room of the named types that it is <b>linked</b> to
-        (hatch to hatch, directly or through tubes and the hub, not through another room) or <b>touches</b> (shares a cell edge), as the icon says.</li>
-      <li>−1 per blocked hatch (rooms, tubes and hub).</li>
+        (hatch to hatch, directly or through corridors and the hub, not through another room) or <b>touches</b> (shares a cell edge), as the icon says.</li>
+      <li>−1 per blocked hatch (rooms, corridors and hub).</li>
       <li>Airtight quarters, tomatoes and contracts as above.</li>
       <li>${demandMark({ hidden: true })} Demand: two room types are in demand. For each, everyone tied for the most rooms of it (at least one) scores ${c.demandPoints}.</li>
       <li>1 point per ${c.coinsPerPoint} coins.</li>
