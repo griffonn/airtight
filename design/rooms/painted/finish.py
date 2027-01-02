@@ -1,6 +1,6 @@
 """Turns the paintings in raw/ into room pictures: laid exactly over the guide, cut to its outline, with the crisp marks back on top.
 Writes sprites/<id>.webp (the board's size, as design/rooms/sprites) and sprites/<id>@2x.webp, and the sheets (before and after).
-  python3 design/rooms/painted/finish.py [id id]"""
+  python3 design/rooms/painted/finish.py [id id-1 ...]"""
 import json, math, os, sys
 from multiprocessing import Pool
 import cv2
@@ -18,6 +18,8 @@ def edges(rgb):
 
 
 def finish(name):
+    """name: a room's id for its first orientation, id-1 to id-3 for the turned ones."""
+    board = name if name[-2:] in ('-1', '-2', '-3') else f'{name}-0'
     marked, plain = read(f'{out}/sprites/{name}-marked.webp'), read(f'{out}/sprites/{name}-plain.webp')
     h, w = marked.shape[:2]
     _, (W, H) = frame(w + 40, h + 40)
@@ -58,15 +60,15 @@ def finish(name):
     full = Image.fromarray((np.dstack([art, a]) * 255 + .5).astype('uint8'), 'RGBA')
     full.save(f'{here}/sprites/{name}@2x.webp', quality=90, method=6)
     # The board's picture keeps the very outline of the rendered one.
-    old = Image.open(f'{os.path.dirname(here)}/sprites/{name}-0.webp').convert('RGBA')
+    old = Image.open(f'{os.path.dirname(here)}/sprites/{board}.webp').convert('RGBA')
     info = json.load(open(f'{out}/info.json'))[name]
-    meta = json.load(open(f'{os.path.dirname(here)}/sprites.json'))['pictures'][f'{name}-0']
+    meta = json.load(open(f'{os.path.dirname(here)}/sprites.json'))['pictures'][board]
     dx, dy = info['originX'] - 2 * meta['originX'], info['originY'] - 2 * meta['originY']
     grid = np.zeros((old.height * 2, old.width * 2, 3), 'float32')
     u, v = np.clip(np.arange(grid.shape[1]) + dx, 0, w - 1), np.clip(np.arange(grid.shape[0]) + dy, 0, h - 1)
     small = cv2.resize(art[v][:, u], old.size, interpolation=cv2.INTER_AREA)
     rgba = np.dstack([(small * 255 + .5).astype('uint8'), np.asarray(old)[..., 3]])
-    Image.fromarray(rgba, 'RGBA').save(f'{here}/sprites/{name}-0.webp', quality=90, method=6)
+    Image.fromarray(rgba, 'RGBA').save(f'{here}/sprites/{board}.webp', quality=90, method=6)
     return f'{name}: match {score:.2f}, moved {moved:.1f} px, edge continued on {short:.1%}'
 
 

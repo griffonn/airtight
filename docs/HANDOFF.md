@@ -100,7 +100,9 @@ The owner approved the look on samples and has the full sheets; no comments on t
 **Trial, not in the game:** the owner finds the rendered rooms empty and too plastic. Ten of them (medium and large of each
 type, one orientation) were repainted by Nano Banana 3 over the renders: `design/rooms/painted/` (`README.md`, `sheet.jpg`,
 `station.jpg`). They fit the board exactly. About $0.07 each.
-Then the owner asked for unique features from each room's name: four gardens done that way (`sheet-by-name.jpg`), waiting for a verdict.
+Then the owner asked for unique features from each room's name: four gardens done that way (`sheet-by-name.jpg`),
+and for a more futuristic look (in the prompt, tried on one room). Painting the turned orientations does not work well enough yet
+(`rotation-test.jpg`).
 
 If the deck changes, the pictures of the changed rooms must be made again (about 25 minutes for all, on 4 cores).
 
