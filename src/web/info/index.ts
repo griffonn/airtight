@@ -68,7 +68,7 @@ export const mountInfo: Mount = (el, ui) => {
     return `<div class="card${seat === actor ? ' acting' : ''}${seat === shown ? ' shown' : ''}" style="--seat:${SEAT_COLOURS[seat]}">
       <button class="who" data-act="station" data-seat="${seat}" title="Show this station">
         ${swatch(seat)} <b>${escapeHtml(snap.setup.seats[seat]!.name)}</b>${kind === 'human' ? '' : ` <span class="dim">${kind}</span>`}
-        <span class="status">${status}${seat === shown ? ' · shown' : ''}</span>
+        <span class="status">${status}</span>
       </button>
       <div class="stats">
         <span title="Coins">${coinMark()} <b>${player.coins}</b></span>

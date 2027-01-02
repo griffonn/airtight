@@ -7,10 +7,30 @@ button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: .4; cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #1a1400; font-weight: 600; }
 input, select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
-/* Left: shelf and actions. Middle: the station. Right: players, contracts, log. */
-#table { display: grid; grid-template-columns: 400px minmax(0, 1fr) 300px; gap: 8px; padding: 8px; height: 100vh; }
+/* Left: the turn, the held piece and the actions. Middle: the station. Right: players, contracts, log. Below: the shelf. */
+#table { display: grid; gap: 8px; padding: 8px; height: 100vh; }
+@media (min-width: 1001px) {
+  /* The turn and the board each fill more than one place, so their parts are placed here, not they themselves. */
+  #table {
+    grid-template: "banner board info" auto "strip board info" minmax(0, 1fr) "bar board info" auto "shelf shelf info" clamp(216px, 27vh, 260px)
+      / 290px minmax(0, 1fr) 300px;
+  }
+  #table > #play, #table > #board, #board > .board { display: contents; }
+  .play-banner { grid-area: banner; }
+  .board-strip { grid-area: strip; }
+  .play-bar { grid-area: bar; }
+  .board-main { grid-area: board; }
+  .play-shelf { grid-area: shelf; }
+  #info { grid-area: info; }
+}
+@media (min-width: 1001px) and (max-width: 1300px) {
+  #table {
+    grid-template: "banner board info" auto "strip board info" minmax(0, 1fr) "bar board info" auto "shelf shelf shelf" clamp(216px, 27vh, 260px)
+      / 250px minmax(0, 1fr) 260px;
+  }
+}
 #table > div { min-height: 0; overflow: auto; position: relative; }
 @media (max-width: 1000px) {
-  #table { grid-template-columns: 1fr; height: auto; }
+  #table { grid-template-columns: minmax(0, 1fr); height: auto; }
   #board { height: 72vh; order: -1; }
 }

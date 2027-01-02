@@ -1,4 +1,4 @@
-/** The left column: what to do now, the shelf, price tags, turn actions and the handoff screen. */
+/** What to do now, the shelf, price tags, turn actions and the handoff screen; style.css places the parts. */
 import './play.css';
 import { actionKind, actionOrientation, actionSlot, END_TURN, SCAVENGE } from '../../engine/actions.ts';
 import { ActionKind, type ModuleDef, type TubeShape } from '../../engine/types.ts';
@@ -24,6 +24,7 @@ export const mountPlay: Mount = (el, ui) => {
   let taggingFor = '';
 
   const snap = () => game.snapshot();
+  const touch = () => matchMedia('(pointer: coarse)').matches;
   const name = (s: Snapshot, seat: number) => escapeHtml(s.setup.seats[seat]!.name);
   const who = (s: Snapshot, seat: number) => `<b style="color:${SEAT_COLOURS[seat]}">${name(s, seat)}</b>`;
   const occupied = (s: Snapshot) => s.view.shelf.map((item) => item !== null);
@@ -50,6 +51,7 @@ export const mountPlay: Mount = (el, ui) => {
   }
 
   function tubeBlocked(s: Snapshot, shape: TubeShape): string {
+    if (s.waiting !== 'turn') return s.waiting === 'over' ? 'the game is over' : 'on your turn';
     const me = s.view.players[s.actor]!;
     if (me.freeTubes === 0) {
       if (s.view.tubeBought) return 'one tube bought this turn';
@@ -82,19 +84,19 @@ export const mountPlay: Mount = (el, ui) => {
     }
     if (waiting === 'bot') return 'Wait for your turn. News appears under the board.';
     if (waiting === 'handoff') return 'Pass the device.';
-    if (waiting === 'tags') return 'Secretly tag each slot 1–5, then confirm.';
+    if (waiting === 'tags') return 'Give each room a secret price, using 1 to 5 once each.';
     if (selection.get().held) {
-      return matchMedia('(pointer: coarse)').matches
+      return touch()
         ? 'Tap a shaded spot on the board, then tap again to place.'
         : 'Click a shaded spot on the board to place it.';
     }
     if (view.actionsLeft > 0) {
       return view.mayEndTurn
-        ? 'Extra action: build, buy a tube, scavenge, or end your turn.'
-        : 'Build a room (click a card), buy a tube or scavenge.';
+        ? 'Extra action: build, buy a tube or scavenge, or just end your turn.'
+        : `Do one: build a room (${touch() ? 'tap' : 'click'} it below), buy a tube, or scavenge for coins.`;
     }
     const tubes = ([0, 1, 2] as const).some((shape) => !tubeBlocked(s, shape));
-    return tubes ? 'Place a tube if you like, then end your turn.' : 'End your turn (E).';
+    return tubes ? 'Place a tube if you like, then end your turn.' : 'Done. End your turn, or undo.';
   }
 
   function banner(s: Snapshot): string {
@@ -133,7 +135,7 @@ export const mountPlay: Mount = (el, ui) => {
     // With one human it can only be them.
     const forWhom = mine || s.setup.seats.filter((x) => x.kind === 'human').length === 1
       ? '' : ` <span class="dim">(for ${name(s, seat)})</span>`;
-    return `<div class="play-price"><span><b>${total}</b>${price.affordable ? '' : ` <b class="bad">(${short} short)</b>`}
+    return `<div class="play-price"><span><b class="play-cost">${total}</b>${price.affordable ? '' : ` <b class="bad">(${short} short)</b>`}
         <span class="dim">${parts}</span>${forWhom}</span>
       <span class="play-chips" title="Everyone's tags; outlined: who gets paid">${chips}</span></div>`;
   }
@@ -168,7 +170,7 @@ export const mountPlay: Mount = (el, ui) => {
       <div class="play-head">${key}<b class="play-name">${escapeHtml(def.name)}</b></div>
       <div class="play-picture" role="img" aria-label="${facts}" title="${facts}">${
         pieceImage(pictureKey({ kind: 'module', def: item.module, orientation }, s.config.modules), look, ROOM_CELL)}</div>
-      <div class="play-seal dim" title="Airtight bonus: ${sealBonus(def.type, s.config, def, look.exhaust.length)}">${sealIcon(def.type, { hidden: true })}<span>Airtight: ${
+      <div class="play-seal dim" title="Airtight means that every hatch is connected. Then: ${sealBonus(def.type, s.config, def, look.exhaust.length)}">${sealIcon(def.type, { hidden: true })}<span>If airtight: ${
         sealShort(def.type, s.config, def, look.exhaust.length)}</span></div>
       ${item.age && !priced && s.waiting !== 'over' ? `<div class="play-seal good">${bountyMark({ hidden: true })} +${bounty} bounty for the buyer</div>` : ''}
       ${priced}${picker}${noSpot}
@@ -182,7 +184,7 @@ export const mountPlay: Mount = (el, ui) => {
   }
 
   function tubes(s: Snapshot): string {
-    const me = s.view.players[s.actor]!;
+    const me = s.view.players[s.waiting === 'turn' ? s.actor : s.viewer]!;
     const held = selection.get().held;
     const cost = me.freeTubes > 0 ? 'free' : `${s.config.tubeCost} coins${s.config.tubeTakesAction ? ' and your action' : ''}`;
     const blocked = ([0, 1, 2] as const).map((shape) => tubeBlocked(s, shape));
@@ -201,8 +203,8 @@ export const mountPlay: Mount = (el, ui) => {
   function actions(s: Snapshot): string {
     if (s.waiting === 'tags') {
       return `<div class="play-bar">
-        <p class="dim">A rival who buys pays you the highest rival tag; when you buy, your own tag goes to the bank.
-          Click rooms from dearest to cheapest<span class="keys"> (<kbd>1</kbd>–<kbd>5</kbd>)</span>, or a number on a card. You have <b>${s.view.players[s.actor]!.coins}</b> coins.</p>
+        <p class="dim"><b>High price:</b> you earn more if a rival buys the room (the highest rival price is paid), but pay more yourself.
+          ${touch() ? 'Tap' : 'Click'} the rooms from dearest to cheapest, or pick numbers. You have <b>${s.view.players[s.actor]!.coins}</b> coins.</p>
         <div class="play-row">
           <button class="primary" data-do="confirm">Confirm prices <kbd>Enter</kbd></button>
           <button data-do="reset" ${tagging.fixed.size ? '' : 'disabled'}>Reset</button>
@@ -255,7 +257,7 @@ export const mountPlay: Mount = (el, ui) => {
       : '';
     const scrolled = el.querySelector('.play-shelf')?.scrollTop ?? 0;
     el.innerHTML = `${banner(s)}
-      <div class="play-shelf">${SLOTS.map((slot) => card(s, slot, tags)).join('')}${s.waiting === 'turn' ? tubes(s) : ''}</div>
+      <div class="play-shelf">${SLOTS.map((slot) => card(s, slot, tags)).join('')}${tubes(s)}</div>
       ${actions(s)}`;
     el.querySelector('.play-shelf')!.scrollTop = scrolled;
     if (focus) el.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });

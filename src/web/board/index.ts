@@ -55,6 +55,7 @@ const KEY_HTML = `
 export const mountBoard: Mount = (el, ui) => {
   el.innerHTML = `
     <div class="board">
+      <div class="board-main">
       <div class="board-bar"></div>
       <div class="board-view">
         <svg class="under" aria-hidden="true">
@@ -68,6 +69,7 @@ export const mountBoard: Mount = (el, ui) => {
         </svg>
         <div class="board-info" hidden></div>
         <div class="board-key" hidden>${KEY_HTML}</div>
+      </div>
       </div>
       <div class="board-strip"></div>
     </div>`;
