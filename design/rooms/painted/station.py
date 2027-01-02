@@ -43,6 +43,13 @@ def cut(key):
     ring = Image.new('L', (plan.width * 2, plan.height * 2)); d = ImageDraw.Draw(ring)
     at = lambda p: [(2 * (a * PX + ox), 2 * (b * PX + oy)) for a, b in p.exterior.coords]
     d.polygon(at(poly), fill=255); d.polygon(at(poly.buffer(-RIM - .012, join_style=2)), fill=0)
+    # Nozzles painted without their flame (two small engines): take them from the plan.
+    hull = Image.new('L', plan.size); ImageDraw.Draw(hull).polygon([(a * PX + ox, b * PX + oy) for a, b in poly.exterior.coords], fill=255)
+    jets = (cv2.dilate(np.asarray(hull), np.ones((5, 5))) == 0) & (alpha > 127)
+    lit = lambda im: ((im[..., 0].astype(int) - im[..., 2] > 90) & jets).sum()
+    if lit(art) < .3 * lit(np.asarray(plan)):
+        art = np.where(jets[..., None], np.asarray(plan)[..., :3], art)
+        print(f'{key}: nozzles from the plan')
     ring = np.asarray(ring.resize(plan.size, Image.LANCZOS)).astype('float32')[..., None] / 255
     grain = cv2.cvtColor(art, cv2.COLOR_RGB2GRAY).astype('float32')
     grain = np.clip(grain - cv2.GaussianBlur(grain, (0, 0), 6), -14, 14)[..., None] * .7
