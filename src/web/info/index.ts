@@ -61,7 +61,7 @@ export const mountInfo: Mount = (el, ui) => {
     const score = snap.scores[seat]!;
     const position = view.order.indexOf(seat);
     let status = '';
-    if (view.phase === 0) status = seat === actor ? 'tagging' : seat < actor ? 'tags done' : '';
+    if (view.phase === 0) status = snap.tagged[seat] ? 'tags done' : seat === actor || snap.waiting === 'remote' ? 'tagging' : '';
     else if (view.phase === 1) status = seat === actor ? 'playing' : position < view.order.indexOf(actor) ? 'has played' : 'to play';
     else status = winners(snap).includes(seat) ? 'winner ★' : '';
     const kind = snap.setup.seats[seat]!.kind;
@@ -136,7 +136,7 @@ export const mountInfo: Mount = (el, ui) => {
   function render(): void {
     const snap = game.snapshot();
     const rooms = snap.view.players.map((_, seat) => roomsOf(snap, seat));
-    const shown = selection.get().station ?? snap.actor;
+    const shown = selection.get().station ?? snap.shown;
     write('.players', rooms.map((r, seat) => playerCard(snap, seat, r, shown)).join(''));
     write('.goals', goals(snap, rooms));
     write('.log', log(snap));

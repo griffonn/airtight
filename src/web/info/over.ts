@@ -14,7 +14,7 @@ export function showOver(parent: HTMLElement, snap: Snapshot, again: () => void,
   const won = winners(snap);
   const title = won.length > 1
     ? `Shared victory: ${won.map((s) => names[s]).join(' and ')}`
-    : snap.setup.seats[won[0]!]!.name === 'You' ? 'You win!' : `${names[won[0]!]} wins!`;
+    : won[0] === snap.you ? 'You win!' : `${names[won[0]!]} wins!`;
   const cls = (seat: number) => (won.includes(seat) ? ' class="win"' : '');
   const dialog = openDialog(parent, `
     <h2>${title}</h2>

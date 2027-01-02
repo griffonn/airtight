@@ -15,7 +15,7 @@ are well advanced. A playable browser UI exists**, with the room pictures and th
 | Playable app | First version in `src/web/`: no server, everything runs in the browser. See below |
 | Hosting | `airtight.maybenull.com` on GitHub Pages: CI deploys every push to `main` that passes the checks. Setup: see Working notes |
 | Art, 3D, animation, sound | Rooms in Blender, all orientations (`design/rooms/`). 2D marks (type colours, icons, textures, bonus and penalty marks) in `design/marks/` (see its README). Both are in the UI. The rest **not started** |
-| Multiplayer | Pass one device around, and bots (easy, normal, hard). Online: **not started** |
+| Multiplayer | Pass one device around, and bots (easy, normal, hard). Online: **started**, not playable yet. See Online play |
 
 ## The game in brief
 
@@ -35,7 +35,7 @@ saved game is in `localStorage`. `pnpm dev` runs it; `pnpm build` writes static 
 
 | Part of `src/web/` | Does |
 |---|---|
-| `core/` | the contract (`types.ts`), the game controller (`game.ts`), bots, save, shared geometry and texts |
+| `core/` | the contract (`types.ts`), the game controller (`game.ts`), several devices (`online.ts`), bots, save, shared geometry and texts |
 | `art/` | the room pictures: which one each piece gets (`choose.ts`), loading and putting a station together (`pictures.ts`) |
 | `marks/` | the icons as HTML strings, with tooltips; the legend is on the rules screen |
 | `board/` | the station: placing, previews, zoom, marks on what a rival placed on their last building turn |
@@ -55,6 +55,20 @@ Layout (`style.css` places the parts):
   otherwise covered only by what it cannot show: hatch states, the airtight tick, tomatoes, a rival's latest pieces.
 
 The owner asked for a user-friendly UI: plain prompts that say what to do now, and no keyboard hints on touch screens.
+
+## Online play: the controller is ready, nothing connects yet
+
+For friends, browser to browser, without a server of our own. The owner decided that cheating is not a concern: guests get
+the seed, so they could work out the deck, and the host could see everything.
+
+- **Done:** `core/online.ts`. The host runs the game and the bots; guests send moves and get the whole action list back
+  after every change, which also covers undo and reconnecting. Everyone tags at once; tags stay on the host until all
+  people have chosen. Tested over a fake connection (`test/web/online.test.ts`).
+- **Next:** a real `Channel` with Trystero (WebRTC; public Nostr relays introduce the players), an invite link, a lobby,
+  a connection status, leaving and rematch, a check that both sides run the same version, and keeping a guest's seat
+  for them. Names must be real ones: "You" would show on every device.
+- **Then:** try it on real networks. Some pairs cannot connect without a TURN relay, which needs a small cloud function to
+  hand out credentials. Add it only if failures are common.
 
 ## Marks (art): in the UI, except the textures
 

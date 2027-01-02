@@ -46,7 +46,7 @@ function start(setup: Setup, saved?: SavedGame): void {
     const { actor, view, waiting } = game.snapshot();
     const now = `${actor}/${view.round}/${view.phase}/${waiting}`;
     // A station someone chose to look at stays up while the bots play, and gives way when a person has to act.
-    const back = waiting === 'bot' || waiting === 'over' ? {} : { station: null };
+    const back = waiting === 'bot' || waiting === 'remote' || waiting === 'over' ? {} : { station: null };
     if (now !== turn) selection.set({ held: null, orientation: 0, ...back });
     turn = now;
   }));
