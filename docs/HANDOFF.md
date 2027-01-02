@@ -101,8 +101,8 @@ The owner approved the look on samples and has the full sheets; no comments on t
 rendered rooms empty and too plastic. Decided: Nano Banana 3 paints every room over its plan, in a futuristic space station look, with
 unique features from the room's name; one painting per room, turned as it is. 41 rooms were painted in the slanted view of the rendered
 ones; then the owner had a better idea: **seen from straight above, all walls leaning outwards**, so that nothing is covered and turned
-rooms look right. Points and type become one badge, always upright in the top left. Painted: everything but the 11 triangles; doors are being
-repainted to sit in the walls (4 done); next: make the game's pictures from them and load those.
+rooms look right. Points and type become one badge, always upright in the top left. Painted: everything but the 11 triangles; doors sit
+in the walls; next: make the game's pictures from them and load those.
 Triangles: tubes and soft shapes were rejected; proposed, not decided: true 45 degree triangles with new cells, doors only on straight walls
 (`painted/triangles/`). Changes the deck and the placement rule (two slants may share a cell).
 

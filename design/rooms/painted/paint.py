@@ -8,7 +8,7 @@ from PIL import Image
 here = os.path.dirname(os.path.abspath(__file__))
 out = f'{os.path.dirname(here)}/build/painted'
 MODEL = 'gemini-nano-banana-3'
-LIMIT, RESERVE = 9.6, .09             # dollars in all, with what the trials cost; held back per running call
+LIMIT, RESERVE = 13.5, .09             # dollars in all, with what the trials cost; held back per running call
 RATIOS = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9', '4:1', '1:4']
 BACK = '#10182a'
 STYLE = """Repaint this room of a board game as a beautiful, richly detailed hand-painted illustration.
