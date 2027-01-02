@@ -255,11 +255,12 @@ export const mountPlay: Mount = (el, ui) => {
     const focus = active && el.contains(active)
       ? [...(active as HTMLElement).attributes].filter((a) => a.name.startsWith('data-')).map((a) => `[${a.name}="${a.value}"]`).join('')
       : '';
-    const scrolled = el.querySelector('.play-shelf')?.scrollTop ?? 0;
+    // On a phone the shelf scrolls sideways; a new round starts at its first room.
+    const scrolled = startsTagging ? 0 : el.querySelector('.play-shelf')?.scrollLeft ?? 0;
     el.innerHTML = `${banner(s)}
       <div class="play-shelf">${SLOTS.map((slot) => card(s, slot, tags)).join('')}${tubes(s)}</div>
       ${actions(s)}`;
-    el.querySelector('.play-shelf')!.scrollTop = scrolled;
+    el.querySelector('.play-shelf')!.scrollLeft = scrolled;
     if (focus) el.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
   }
 

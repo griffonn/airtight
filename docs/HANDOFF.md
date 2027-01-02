@@ -140,7 +140,8 @@ Candidates for another point: Salvaged Booster Block and Condemned Grain Silo (s
 - Known gaps: labels are tiny on large fitted stations (zoom in to read them); the phone layout is
   one long page; every turn needs End turn (kept so that Undo works).
 - Hard bot: in the browser it gets 1.5 s per move and 2 s for tags, less than in balance tests.
-- The shelf is one row under the station (the owner's choice), with the tubes at its end; a phone shows it in two columns.
+- The shelf is one row under the station (the owner's choice), with the tubes at its end; on a phone the row scrolls
+  sideways.
   The turn, the held piece and the buttons are on the left; `style.css` places the parts.
 - Room pictures are in: a shelf card is the room's picture (lying down if it is tall), name, bonus and price. Yellow bars
   mark the hatches, because doors in front and side walls are hard to see. Type, points and neighbour marks are only in

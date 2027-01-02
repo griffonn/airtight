@@ -39,9 +39,10 @@
 .play-row button { flex: 1 0 auto; }
 .play-coins { margin-bottom: 4px; }
 .play-tube-head { font-size: 12px; }
-.play-tubes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 4px; flex: 1; }
-.play-tubes button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; padding: 3px 2px; min-width: 0; }
-.play-tubes .piece-image { flex: 0 1 72px; min-height: 0; }
+.play-tubes { display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 4px; flex: 1; min-height: 0; }
+.play-tubes button { display: grid; grid-template-columns: 50px 1fr; align-items: center; justify-items: center; gap: 8px; font-size: 13px; text-align: left; padding: 2px 8px; min-width: 0; min-height: 0; }
+.play-tubes .piece-image { flex: none; width: 50px; height: 100%; }
+.play-tubes span { justify-self: stretch; display: flex; justify-content: space-between; align-items: center; }
 .play-tubes button.held { border: 2px solid var(--accent); }
 #play kbd { font: 10px ui-monospace, monospace; border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; opacity: .6; }
 .play-handoff { position: fixed; inset: 0; z-index: 1000; background: var(--bg); display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; text-align: center; padding: 16px; }
@@ -50,8 +51,8 @@
   #table > #play { overflow: visible; }
   /* The actions stay in reach while the shelf scrolls past. */
   .play-bar { position: sticky; bottom: 0; z-index: 2; padding-bottom: 5px; }
-  /* Too narrow for one row. */
-  .play-shelf { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); grid-template-rows: none; grid-auto-rows: minmax(184px, auto); }
+  /* Still one row, scrolled sideways; a card cut off at the edge shows that there is more. */
+  .play-shelf { grid-template-columns: repeat(6, minmax(158px, 1fr)); grid-template-rows: 236px; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 6px; }
 }
 @media (pointer: coarse) {
   #play kbd, #play .keys { display: none; }
