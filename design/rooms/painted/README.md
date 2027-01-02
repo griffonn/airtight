@@ -1,14 +1,18 @@
-# Painted rooms: half done, not in the game
+# Painted rooms: changing to a view from straight above, not in the game
 
-**Paused by the owner.** The plan: every room, the hub and the corridors painted by Nano Banana 3 over plans rendered in Blender,
-because the Blender pictures (`../sprites`, still in the game) feel empty and plastic to the owner.
+**The owner's newest idea, tested and working (`top-station.jpg`): see every room from straight above, with all walls leaning outwards.**
+The top of a wall lies on the room's outline and the floor is smaller, so nothing covers a neighbour, no depth pictures are needed,
+and a painting can be turned without looking wrong. The marks are put on afterwards, so they stay upright in turned rooms.
 
-Done: 41 of 75 rooms have a painting in `raw/` (all quarters, all gardens, 11 tanks). Only the quarters and a few gardens were looked
-at, and Coffin Bunk was painted again after a bad first try and not looked at since.
-To do: the other 34 rooms, the hub and 3 corridors (about $3); look at all; run `finish.py`, which makes `board/`; then point
-`src/web/art/choose.ts`, `src/web/art/pictures.ts` and `test/web/pictures.test.ts` from `design/rooms/sprites` to
-`design/rooms/painted/board`. This was typechecked, but not yet tried in the game or checked for seams with `compose.py`.
-Spent so far: about $4.25 in all, and perhaps a few calls that were running when it stopped.
+- `top.py` draws the plans, all in a few seconds, without Blender. `paint.py` paints over them (about $0.06 each) into `top/`.
+  `station.py` joins four rooms as a test; its `cut` and `marks` are the start of what makes the game's pictures.
+- Done: 4 test paintings in `top/`. The other 71 rooms, the hub and 3 corridors wait for the owner's yes (about $5).
+- Then: make the pictures for the game; take the depth pictures out of `src/web/art/`; draw the rooms with round or slanted walls also in
+  their exact cells (`-fit`), for when neighbours are close; keep marks off the one big thing where possible.
+- Spent so far: about $4.49 in all, and perhaps a few calls that were cut off. `paint.py` stops at `LIMIT`.
+
+Everything below is about the **earlier, slanted view**: 41 paintings in `raw/`, plans by `guide.py`, pictures by `finish.py`. It can go
+once the new view is decided. `paint.py` no longer paints it.
 
 | File | Is |
 |---|---|

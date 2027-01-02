@@ -97,10 +97,11 @@ the only gaps are slivers of about 2 px where a few round walls meet a neighbour
 Not checked: `rooms.blend` has not been opened since it was saved.
 The owner approved the look on samples and has the full sheets; no comments on those yet.
 
-**Painted rooms: paused half way, not in the game** (`design/rooms/painted/README.md` has the state and the next steps). The owner finds
-the rendered rooms empty and too plastic. Decided: Nano Banana 3 paints every room over its plan, in a futuristic space station look, with
-unique features from the room's name; one painting per room, turned as it is (painting the turned rooms did not work well enough, to
-be reconsidered later). 41 of 75 rooms are painted. The owner then said stop; ask before going on, as it costs money.
+**Painted rooms: in progress, not in the game** (`design/rooms/painted/README.md` has the state and the next steps). The owner finds the
+rendered rooms empty and too plastic. Decided: Nano Banana 3 paints every room over its plan, in a futuristic space station look, with
+unique features from the room's name; one painting per room, turned as it is. 41 rooms were painted in the slanted view of the rendered
+ones; then the owner had a better idea: **seen from straight above, all walls leaning outwards**, so that nothing is covered and turned
+rooms look right. Four rooms tested, works well. Ask before painting the rest, as it costs money.
 
 If the deck changes, the pictures of the changed rooms must be made again (about 25 minutes for all, on 4 cores).
 
