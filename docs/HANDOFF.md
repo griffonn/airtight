@@ -100,7 +100,7 @@ The owner approved the look on samples and has the full sheets; no comments on t
 **Painted rooms: paused half way, not in the game** (`design/rooms/painted/README.md` has the state and the next steps). The owner finds
 the rendered rooms empty and too plastic. Decided: Nano Banana 3 paints every room over its plan, in a futuristic space station look, with
 unique features from the room's name; one painting per room, turned as it is (painting the turned rooms did not work well enough, to
-be reconsidered later). 37 of 75 rooms are painted. The owner then said stop; ask before going on, as it costs money.
+be reconsidered later). 41 of 75 rooms are painted. The owner then said stop; ask before going on, as it costs money.
 
 If the deck changes, the pictures of the changed rooms must be made again (about 25 minutes for all, on 4 cores).
 

@@ -3,12 +3,12 @@
 **Paused by the owner.** The plan: every room, the hub and the corridors painted by Nano Banana 3 over plans rendered in Blender,
 because the Blender pictures (`../sprites`, still in the game) feel empty and plastic to the owner.
 
-Done: 37 of 75 rooms have a painting in `raw/` (all quarters, all gardens, 7 tanks). Only the quarters and a few gardens were looked
+Done: 41 of 75 rooms have a painting in `raw/` (all quarters, all gardens, 11 tanks). Only the quarters and a few gardens were looked
 at, and Coffin Bunk was painted again after a bad first try and not looked at since.
-To do: the other 38 rooms, the hub and 3 corridors (about $3); look at all; run `finish.py`, which makes `board/`; then point
+To do: the other 34 rooms, the hub and 3 corridors (about $3); look at all; run `finish.py`, which makes `board/`; then point
 `src/web/art/choose.ts`, `src/web/art/pictures.ts` and `test/web/pictures.test.ts` from `design/rooms/sprites` to
 `design/rooms/painted/board`. This was typechecked, but not yet tried in the game or checked for seams with `compose.py`.
-Spent so far: about $4.04 in all, and perhaps a few calls that were running when it stopped.
+Spent so far: about $4.25 in all, and perhaps a few calls that were running when it stopped.
 
 | File | Is |
 |---|---|
