@@ -8,6 +8,7 @@ import { chooseKeys, pictureKey, pictureOf, PICTURE_CELL } from '../art/choose.t
 import { compose, isLoaded, load, type Composed } from '../art/pictures.ts';
 import { canonical, layout, originOf, oriented, type Layout, type Oriented, type Placed } from '../core/geometry.ts';
 import { escapeHtml, SEAT_COLOURS, TUBE_NAMES, TYPE_COLOURS, TYPE_NAMES } from '../core/text.ts';
+import { blockedMark, typeLabel } from '../marks/index.ts';
 import type { Held, Snapshot } from '../core/types.ts';
 import type { Mount } from '../core/ui.ts';
 import { pieceDetails, previewText } from './details.ts';
@@ -42,13 +43,13 @@ const KEY_HTML = `
   <div><i class="swatch met"></i> hatches connected</div>
   <div><i class="swatch open"></i> open hatch</div>
   <div><i class="swatch dead"></i> faces an exhaust: can never connect</div>
-  <div><i class="swatch blocked"></i> ✕ blocked hatch: −1 point</div>
+  <div>${blockedMark({ hidden: true })} blocked hatch: −1 point</div>
   <div><i class="swatch exhaust"></i> exhaust: stays empty for good</div>
   <div><i class="swatch airtight"></i> ✔ airtight room</div>
   <div><i class="swatch spot"></i> where the held piece fits</div>
   <div><i class="swatch latest"></i> LATEST: what a rival placed on their last building turn</div>
   <div>On a room: top left its points, top right its type. In the middle, points for each other room of the types shown that is linked (two rooms with an arrow: by hatches, also via tubes and the hub) or shares a wall (two blocks).</div>
-  <div>Types: ${TYPE_NAMES.map((n, t) => `<b class="chip-html" style="background:${TYPE_COLOURS[t]}">${n[0]}</b> ${n}`).join(' ')}</div>
+  <div>Types: ${TYPE_NAMES.map((_, t) => typeLabel(t)).join(' ')}</div>
   <div class="dim">+ and − buttons, wheel or pinch: zoom. Drag: pan. Holding a piece: R or right click rotates, F flips, Esc puts it down.</div>`;
 
 export const mountBoard: Mount = (el, ui) => {

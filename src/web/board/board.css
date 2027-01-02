@@ -45,7 +45,7 @@
 .board svg .hatch.open { fill: var(--accent); }
 .board svg .hatch.dead { fill: #777; stroke: #fff; stroke-dasharray: 2 2; }
 .board svg .hatch.blocked { fill: #d81f0f; }
-.board svg .cross { stroke: #d81f0f; stroke-width: 4; stroke-linecap: round; filter: drop-shadow(0 0 1.5px #fff); }
+.board svg .blocked-mark circle { fill: #ff6a58; stroke: #05080f; stroke-width: 2; }
 .board svg .exhaust { fill: url(#board-hatching); stroke: #9fb0c8; stroke-dasharray: 5 3; opacity: .6; }
 .board svg .spot { fill: var(--accent); opacity: .22; }
 .board svg text { text-anchor: middle; pointer-events: none; fill: #0a0f1a; }
@@ -74,12 +74,10 @@
 .swatch.met { background: var(--good); }
 .swatch.open { background: var(--accent); }
 .swatch.dead { background: #777; border: 1px dashed #fff; }
-.swatch.blocked { background: #d81f0f; }
 .swatch.exhaust { background: repeating-linear-gradient(45deg, #9fb0c8 0 2px, transparent 2px 5px); border: 1px dashed #9fb0c8; }
 .swatch.airtight { background: var(--line); border: 2px solid #fff; }
 .swatch.spot { background: rgb(255 200 61 / .3); }
 .swatch.latest { background: var(--line); border: 2px dashed #ff4fd8; }
-.chip-html { display: inline-block; width: 14px; text-align: center; color: #0a0f1a; border-radius: 2px; }
 @media (pointer: coarse) {
   .board .key { display: none; }
   .held-row button { min-height: 36px; }

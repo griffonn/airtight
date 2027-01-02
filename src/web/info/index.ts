@@ -1,8 +1,12 @@
 /** Right column: players, contracts, demand and the log; also the final score overlay. */
 import './info.css';
-import { CONTRACT_TEXT, escapeHtml, SCORE_PARTS, SEAT_COLOURS, TYPE_COLOURS, TYPE_NAMES } from '../core/text.ts';
-import type { Snapshot } from '../core/types.ts';
+import { CONTRACT_TEXT, escapeHtml, SCORE_PARTS, SEAT_COLOURS, TYPE_NAMES } from '../core/text.ts';
+import type { LogEntry, Snapshot } from '../core/types.ts';
+import type { Config } from '../../engine/types.ts';
 import type { Mount } from '../core/ui.ts';
+import {
+  bountyMark, coinMark, contractMark, demandMark, scoreMark, sealIcon, tomatoMark, tubeMark, typeIcon, typeLabel,
+} from '../marks/index.ts';
 import { showHelp } from './help.ts';
 import { roomsOf, type Rooms } from './model.ts';
 import { showOver, winners } from './over.ts';
@@ -12,7 +16,17 @@ const swatch = (seat: number) => `<span class="swatch" style="background:${SEAT_
 /** One player's figure: underlined in their colour, boxed green when it counts. */
 const chip = (seat: number, text: string, done: boolean, name: string) =>
   `<span class="chip${done ? ' done' : ''}" style="--seat:${SEAT_COLOURS[seat]}" title="${name}">${text}</span>`;
-const typeName = (type: number) => `<b style="color:${TYPE_COLOURS[type]}">${TYPE_NAMES[type]}</b>`;
+/** The log's entry with marks beside the room type, sealing bonus, bounty and contract it names. */
+function entryHtml({ text }: LogEntry, config: Config): string {
+  let html = escapeHtml(text);
+  html = html.replace(new RegExp(`\\((${TYPE_NAMES.join('|')})\\)`), (_, name: string) =>
+    `(${typeIcon(TYPE_NAMES.findIndex((n) => n === name), { size: 12, hidden: true })} ${name})`);
+  const sealed = /^sealed (.*) airtight$/.exec(text)?.[1];
+  const def = sealed === undefined ? undefined : config.modules.find((m) => m.name === sealed);
+  if (def) html = `${sealIcon(def.type, { size: 12 })} ${html}`;
+  if (text.startsWith('completed a contract')) html = `${contractMark({ size: 12, hidden: true })} ${html}`;
+  return html.replace(/(\d+) bounty/, `${bountyMark({ size: 12, hidden: true })} $1 bounty`);
+}
 
 export const mountInfo: Mount = (el, ui) => {
   const { game, selection } = ui;
@@ -54,17 +68,17 @@ export const mountInfo: Mount = (el, ui) => {
     return `<div class="card${seat === actor ? ' acting' : ''}${seat === shown ? ' shown' : ''}" style="--seat:${SEAT_COLOURS[seat]}">
       <button class="who" data-act="station" data-seat="${seat}" title="Show this station">
         ${swatch(seat)} <b>${escapeHtml(snap.setup.seats[seat]!.name)}</b>${kind === 'human' ? '' : ` <span class="dim">${kind}</span>`}
-        <span class="status">${status}${seat === shown ? ' · 👁' : ''}</span>
+        <span class="status">${status}${seat === shown ? ' · shown' : ''}</span>
       </button>
       <div class="stats">
-        <span title="Coins">🪙 <b>${player.coins}</b></span>
+        <span title="Coins">${coinMark()} <b>${player.coins}</b></span>
         <button class="score" data-act="breakdown" data-seat="${seat}" aria-expanded="${open.has(seat)}" title="Score if the game ended now"><b>${score.total}</b> points ${open.has(seat) ? '▾' : '▸'}</button>
         <span title="${rooms.airtight} of them airtight">${rooms.count} room${rooms.count === 1 ? '' : 's'} (${rooms.airtight} airtight)</span>
-        ${player.freeTubes ? `<span title="Free tubes">${player.freeTubes} free tube${player.freeTubes > 1 ? 's' : ''}</span>` : ''}
-        ${player.tomatoes ? `<span title="Tomatoes, 1 point each">🍅 ${player.tomatoes}</span>` : ''}
+        ${player.freeTubes ? `<span title="Free tubes">${tubeMark({ hidden: true })} ${player.freeTubes} free tube${player.freeTubes > 1 ? 's' : ''}</span>` : ''}
+        ${player.tomatoes ? `<span title="Tomatoes, 1 point each">${tomatoMark()} ${player.tomatoes}</span>` : ''}
       </div>
       ${open.has(seat) ? `<table class="breakdown"><caption class="dim">If the game ended now</caption>${SCORE_PARTS.map(([key, label]) =>
-        `<tr><th>${label}</th><td>${score[key]}</td></tr>`).join('')}</table>` : ''}
+        `<tr><th>${scoreMark(key, { size: 12 })} ${label}</th><td>${score[key]}</td></tr>`).join('')}</table>` : ''}
     </div>`;
   }
 
@@ -83,16 +97,16 @@ export const mountInfo: Mount = (el, ui) => {
         return state ? chip(seat, state, !!points, names[seat]!) : '';
       }).join('');
       const { name, text } = CONTRACT_TEXT[contract]!;
-      return `<li><div class="line"><b>${name}</b> <span class="dim">+${taken ? config.contractLater : config.contractFirst}${
+      return `<li><div class="line">${contractMark({ hidden: true })}<b>${name}</b> <span class="dim">+${taken ? config.contractLater : config.contractFirst}${
         taken ? '' : ' first'}</span><span class="chips">${people}</span></div><div class="small">${text}</div></li>`;
     }).join('');
     const demand = snap.demand.map((type) => {
       const most = Math.max(1, ...rooms.map((r) => r.types[type]!));
-      return `<li class="line">${typeName(type)}<span class="chips">${rooms.map((r, seat) =>
+      return `<li class="line">${typeLabel(type)}<span class="chips">${rooms.map((r, seat) =>
         chip(seat, String(r.types[type]), r.types[type] === most, names[seat]!)).join('')}</span></li>`;
     }).join('');
     return `<h3>Contracts</h3><ul>${contracts}</ul>
-      <h3>In demand <span class="dim">(+${config.demandPoints} for the most rooms)</span></h3><ul>${demand}</ul>`;
+      <h3>${demandMark({ hidden: true })} In demand <span class="dim">(+${config.demandPoints} for the most rooms)</span></h3><ul>${demand}</ul>`;
   }
 
   function log(snap: Snapshot): string {
@@ -106,7 +120,7 @@ export const mountInfo: Mount = (el, ui) => {
         html += `<h4>Round ${round + 1}</h4>`;
       }
       html += `<p class="${entry.seat === null ? 'event' : ''}">${entry.seat === null ? '' :
-        `${swatch(entry.seat)} <b>${escapeHtml(setup.seats[entry.seat]!.name)}</b> `}${escapeHtml(entry.text)}</p>`;
+        `${swatch(entry.seat)} <b>${escapeHtml(setup.seats[entry.seat]!.name)}</b> `}${entryHtml(entry, snap.config)}</p>`;
     }
     return html;
   }

@@ -8,6 +8,7 @@ import { canonical, oriented, type Oriented } from '../core/geometry.ts';
 import { escapeHtml, iconsText, SEAT_COLOURS, sealBonus, sealShort, TUBE_NAMES, TYPE_NAMES } from '../core/text.ts';
 import type { Held, Snapshot } from '../core/types.ts';
 import type { Mount } from '../core/ui.ts';
+import { bountyMark, sealIcon } from '../marks/index.ts';
 import { pieceImage } from './picture.ts';
 import { emptyTagging, pick, setTag, tagsOf, undoPick, type Tagging } from './tagging.ts';
 
@@ -167,9 +168,9 @@ export const mountPlay: Mount = (el, ui) => {
       <div class="play-head">${key}<b class="play-name">${escapeHtml(def.name)}</b></div>
       <div class="play-picture" role="img" aria-label="${facts}" title="${facts}">${
         pieceImage(pictureKey({ kind: 'module', def: item.module, orientation }, s.config.modules), look, ROOM_CELL)}</div>
-      <div class="play-seal dim" title="Airtight bonus: ${sealBonus(def.type, s.config, def, look.exhaust.length)}">Airtight: ${
-        sealShort(def.type, s.config, def, look.exhaust.length)}</div>
-      ${item.age && !priced && s.waiting !== 'over' ? `<div class="good">+${bounty} bounty for the buyer</div>` : ''}
+      <div class="play-seal dim" title="Airtight bonus: ${sealBonus(def.type, s.config, def, look.exhaust.length)}">${sealIcon(def.type, { hidden: true })}<span>Airtight: ${
+        sealShort(def.type, s.config, def, look.exhaust.length)}</span></div>
+      ${item.age && !priced && s.waiting !== 'over' ? `<div class="play-seal good">${bountyMark({ hidden: true })} +${bounty} bounty for the buyer</div>` : ''}
       ${priced}${picker}${noSpot}
     </div>`;
   }

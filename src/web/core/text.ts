@@ -30,7 +30,8 @@ export function sealShort(type: number, config: Config, def: ModuleDef, exhaustC
 export function iconsText(icons: Icons | null): string {
   if (!icons) return '';
   const each = icons.points > 0 ? `+${icons.points}` : `${icons.points}`;
-  return `${each} for each ${icons.by === 'link' ? 'linked' : 'touching'} ${icons.types.map((t) => TYPE_NAMES[t]).join(' / ')}`;
+  const types = icons.types.map((t) => TYPE_NAMES[t]).join(' / ');
+  return icons.by === 'link' ? `${each} for each linked ${types}` : `${each} for each ${types} that shares a wall`;
 }
 
 export const CONTRACT_TEXT = [

@@ -14,7 +14,7 @@ the pictures of the rooms on the shelf and the board. No person has played it ye
 | Computer players | Greedy and search (MCTS) bots, built for balance testing |
 | Balance | Measured by bots only; under the new tube rule (`fairness/tube-action.md`) |
 | Playable app | First version in `src/web/`: no server, everything runs in the browser. See below |
-| Art, 3D, animation, sound | Rooms in Blender, all orientations (`design/rooms/`). 2D marks (type colours, icons, textures, bonus and penalty marks) in `design/marks/` (see its README), neither yet in the UI. The rest **not started** |
+| Art, 3D, animation, sound | Rooms in Blender, all orientations (`design/rooms/`). 2D marks (type colours, icons, textures, bonus and penalty marks) in `design/marks/` (see its README). Both are in the UI. The rest **not started** |
 | Multiplayer | Pass one device around, and bots (easy, normal, hard). Online: **not started** |
 
 ## The game in brief
@@ -37,6 +37,7 @@ saved game is in `localStorage`. `pnpm dev` runs it; `pnpm build` writes static 
 |---|---|
 | `core/` | the contract (`types.ts`), the game controller (`game.ts`), bots, save, shared geometry and texts |
 | `art/` | the room pictures: which one each piece gets (`choose.ts`), loading and putting a station together (`pictures.ts`) |
+| `marks/` | the icons as HTML strings, with tooltips; the legend is on the rules screen |
 | `board/` | the station: placing, previews, zoom, marks on what a rival placed on their last building turn |
 | `play/` | shelf, price tags, turn actions, pass-the-device screen |
 | `info/` | setup, players, contracts, log, rules screen, end scores |
@@ -45,7 +46,7 @@ The controller is covered by `test/web/`. The screens were checked only by scrip
 
 Working order from the owner: a playable interface with good UX first; **visuals later**.
 
-## Marks (art): designed and chosen, not yet in the UI
+## Marks (art): in the UI, except the textures
 
 In `design/marks/` (`README.md` there lists the files and colours; `sheet.png` shows them all): a colour, icon and
 texture per room type, and icons for the sealing bonuses, neighbour points, blocked hatch, bounty, demand and contracts.
@@ -61,6 +62,9 @@ How they were made: type icons are hand-written SVG; textures and most other ico
 (`gemini-nano-banana-3`, key in `GAI_API_KEY`, paid per image; the owner set a 5 NIS budget for this round, of which
 about $0.92 was used). A Blender set and other attempts were dropped; they are in the branch history of the art pull
 request.
+
+Coins, tomatoes and tubes have no icon of their own: the UI uses the sealing-bonus drawings for them (not yet confirmed
+by the owner). All contracts share one icon.
 
 Readability was judged from renders and by model reviewers only.
 
@@ -131,9 +135,6 @@ Candidates for another point: Salvaged Booster Block and Condemned Grain Silo (s
 - Play with people: fun, clarity, game length, stalling, whether secret tagging every round drags.
 
 **Make it a game** (order is a suggestion)
-- Put the marks into the browser UI: colours (`TYPE_COLOURS` in `src/web/core/text.ts`), textures and type icons on
-  rooms, marks on rooms and cards in place of the letters, words and emoji. Say "shares a wall" and what each mark means
-  in tooltips or a legend. Neighbour marks need 20 px or more. Check the garden green against the met-hatch green.
 - Call tubes corridors in the UI and rules texts (ask the owner first: only the story is decided).
 - Play the browser version and fix what feels wrong. Run it with `pnpm dev`; `pnpm build` writes static files to `dist/`.
 - Known gaps: labels are tiny on large fitted stations (zoom in to read them); the phone layout is

@@ -2,6 +2,7 @@
 import type { ModuleDef } from '../../engine/types.ts';
 import { PICTURE_CELL, pictureOf } from '../art/choose.ts';
 import { pictureUrl } from '../art/pictures.ts';
+import { blockedHatchUrl, sealIconUrl } from '../marks/index.ts';
 import type { Cell, Oriented, Placed } from '../core/geometry.ts';
 import { escapeHtml, TYPE_COLOURS, TYPE_NAMES } from '../core/text.ts';
 import { cellKey, type HatchInfo } from './model.ts';
@@ -41,7 +42,7 @@ export function hatchSvg(h: Pick<HatchInfo, 'x' | 'y' | 'side' | 'state'>): stri
   const y = my - (flat ? thick : long) / 2 + inward[1]! * thick / 2;
   let svg = `<rect class="hatch ${h.state}" x="${x}" y="${y}" width="${flat ? long : thick}" height="${flat ? thick : long}"/>`;
   if (h.state === 'blocked') {
-    svg += `<path class="cross" d="M${mx - 7} ${my - 7}l14 14M${mx + 7} ${my - 7}l-14 14"/>`;
+    svg += `<g class="blocked-mark"><circle cx="${mx}" cy="${my}" r="12"/><image href="${blockedHatchUrl}" x="${mx - 9}" y="${my - 9}" width="18" height="18"/></g>`;
   }
   return svg;
 }
@@ -148,13 +149,14 @@ function sealedSvg(cells: readonly Cell[], tomatoes: string): string {
   const width = tomatoes ? 56 : 18;
   const cx = (x + 0.5) * CELL, cy = (y + 1) * CELL - 13;
   return `<g class="lock"><rect x="${cx - width / 2}" y="${cy - 8}" width="${width}" height="16" rx="8"/>${
-    text(cx, cy + 3.5, 'lock-mark', tomatoes ? `✔ ${tomatoes}` : '✔')}</g>`;
+    tomatoes ? `${text(cx - 19, cy + 3.5, 'lock-mark', '✔')}<image href="${sealIconUrl(1)}" x="${cx - 12}" y="${cy - 7}" width="14" height="14"/>${text(cx + 14, cy + 3.5, 'lock-mark', tomatoes)}`
+      : text(cx, cy + 3.5, 'lock-mark', '✔')}</g>`;
 }
 
 export function pieceSvg(p: Placed, { def, hatches, tomatoes = 0, airtight = false, pictured = false }: PieceOptions): string {
   const cells = placedCells(p);
   const { kind } = p.piece;
-  const grown = def?.type === 1 && airtight ? `🍅${tomatoes}/${def.hatches.length + 1}` : '';
+  const grown = def?.type === 1 && airtight ? `${tomatoes}/${def.hatches.length + 1}` : '';
   if (pictured) return `<g>${hatches.map(hatchSvg).join('')}${airtight ? sealedSvg(cells, grown) : ''}</g>`;
   const fill = def ? `style="fill:${TYPE_COLOURS[def.type]}"` : '';
   let svg = cellsSvg(cells, `cell ${kind}`, fill);
@@ -169,7 +171,7 @@ export function pieceSvg(p: Placed, { def, hatches, tomatoes = 0, airtight = fal
   if (airtight) svg += `<path class="airtight" d="${outline(cells)}" clip-path="none"/>`;
   svg += hatches.map(hatchSvg).join('');
   if (def) {
-    svg += roomLabel(def, cells, grown);
+    svg += roomLabel(def, cells, grown && `🍅 ${grown}`);
     if (airtight) {
       const [x, y] = cells[0]!;
       svg += `<g class="lock"><circle cx="${x * CELL + 9}" cy="${y * CELL + 9}" r="8"/>${text(x * CELL + 9, y * CELL + 12.5, 'lock-mark', '✔')}</g>`;
