@@ -2,7 +2,7 @@
 import type { Config, Icons, ModuleDef } from '../../engine/types.ts';
 
 export const TYPE_NAMES = ['Quarters', 'Garden', 'Tank', 'Engine', 'Reactor'] as const;
-export const TYPE_COLOURS = ['#5b8fd9', '#55ab63', '#d09a38', '#d65f4c', '#9a6fcb'] as const;
+export const TYPE_COLOURS = ['#738ce8', '#43bd78', '#b0f0e2', '#e4622c', '#dcc0f6'] as const; // design/marks/palette.json
 export const SEAT_COLOURS = ['#4fc3f7', '#ffb74d', '#aed581', '#f48fb1'] as const;
 export const TUBE_NAMES = ['Crossing', 'Long tube', 'Elbow'] as const;
 
@@ -30,7 +30,8 @@ export function sealShort(type: number, config: Config, def: ModuleDef, exhaustC
 export function iconsText(icons: Icons | null): string {
   if (!icons) return '';
   const each = icons.points > 0 ? `+${icons.points}` : `${icons.points}`;
-  return `${each} for each ${icons.by === 'link' ? 'linked' : 'touching'} ${icons.types.map((t) => TYPE_NAMES[t]).join(' / ')}`;
+  const types = icons.types.map((t) => TYPE_NAMES[t]).join(' / ');
+  return icons.by === 'link' ? `${each} for each linked ${types}` : `${each} for each ${types} that shares a wall`;
 }
 
 export const CONTRACT_TEXT = [

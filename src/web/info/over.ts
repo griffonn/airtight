@@ -1,6 +1,7 @@
 /** The final overlay. */
 import { escapeHtml, SCORE_PARTS, SEAT_COLOURS } from '../core/text.ts';
 import type { Snapshot } from '../core/types.ts';
+import { scoreMark } from '../marks/index.ts';
 import { openDialog } from './help.ts';
 
 export function winners(snap: Snapshot): number[] {
@@ -22,7 +23,7 @@ export function showOver(parent: HTMLElement, snap: Snapshot, again: () => void,
       <thead><tr><th></th>${names.map((n, s) =>
         `<th${cls(s)}><span class="swatch" style="background:${SEAT_COLOURS[s]}"></span> ${n}${won.includes(s) ? ' ★' : ''}</th>`).join('')}</tr></thead>
       <tbody>${SCORE_PARTS.map(([key, label]) =>
-        `<tr><th>${label}</th>${snap.scores.map((score, s) => `<td${cls(s)}>${score[key]}</td>`).join('')}</tr>`).join('')}</tbody>
+        `<tr><th>${scoreMark(key)} ${label}</th>${snap.scores.map((score, s) => `<td${cls(s)}>${score[key]}</td>`).join('')}</tr>`).join('')}</tbody>
       <tfoot><tr><th>Total</th>${snap.scores.map((score, s) => `<td${cls(s)}>${score.total}</td>`).join('')}</tr></tfoot>
     </table>
     <p class="actions">

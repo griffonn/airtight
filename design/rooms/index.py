@@ -1,8 +1,13 @@
-"""Writes sprites.json from the renders, and one overview sheet per type. python3 design/rooms/index.py"""
+"""Updates sprites.json from the renders in build/, and draws one overview sheet per type. python3 design/rooms/index.py"""
 import glob, json, os
 from PIL import Image, ImageDraw, ImageFont
 here = os.path.dirname(os.path.abspath(__file__))
-info = {os.path.basename(f)[:-5]: json.load(open(f)) for f in sorted(glob.glob(f'{here}/build/info/*.json'))}
+# Pictures not rendered this time keep their entry; those of rooms that are gone are dropped.
+info = json.load(open(f'{here}/sprites.json'))['pictures'] if os.path.exists(f'{here}/sprites.json') else {}
+info.update({os.path.basename(f)[:-5]: json.load(open(f)) for f in glob.glob(f'{here}/build/info/*.json')})
+ids = {r['id'] for f in ('rooms', 'hull') for r in json.load(open(f'{here}/{f}.json'))}
+info = {k: info[k] for k in sorted(info, key=lambda k: k + '.json')      # the order of the file names
+        if k.removesuffix('-fit').rsplit('-', 1)[0] in ids}
 json.dump({'cell': 96, 'pictures': info}, open(f'{here}/sprites.json', 'w'), separators=(',', ':'))
 font = lambda s: ImageFont.truetype('/usr/share/fonts/opentype/inter/Inter-Bold.otf', s)
 rooms = json.load(open(f'{here}/rooms.json'))

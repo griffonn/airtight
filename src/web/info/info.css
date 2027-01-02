@@ -26,7 +26,7 @@
 .info ul { list-style: none; margin: 0; padding: 0; }
 
 .info li { margin-bottom: 4px; }
-.info .line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+.info .line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
 .info .small { font-size: 12px; color: var(--dim); line-height: 1.25; }
 .info .chips { display: flex; flex-wrap: wrap; gap: 3px; margin-left: auto; font-size: 12px; }
 .info .chip { display: inline-block; border: 1px solid transparent; border-bottom: 3px solid var(--seat); border-radius: 3px; padding: 0 3px; }
@@ -51,3 +51,20 @@
 .info-dialog .scores tbody th, .info-dialog .scores tfoot th { text-align: left; font-weight: normal; }
 .info-dialog .scores .win { background: var(--panel); }
 .info-dialog .scores tfoot { font-weight: 700; font-size: 16px; }
+
+.info-dialog .legend-types { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.info-dialog .legend { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; }
+.info-dialog .legend dt { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.info-dialog .legend dd { margin: 0; }
+@media (max-width: 600px) {
+  .info-dialog .legend { grid-template-columns: 1fr; gap: 2px; }
+  .info-dialog .legend dd { margin-bottom: 8px; }
+  .info-dialog { padding: 12px; }
+  .info-dialog .scores th, .info-dialog .scores td { padding: 3px 3px; }
+  /* Names wrap here, and the gap would take a line of its own. */
+  .info-dialog .scores .mk-gap { display: none; }
+}
+/* Where the shelf takes this column's foot and the window is short, the contracts matter more than the log, which the board's news repeats. */
+@media (min-width: 1001px) and (max-width: 1300px) and (max-height: 760px) {
+  .info > h3, .info > .log { display: none; }
+}
