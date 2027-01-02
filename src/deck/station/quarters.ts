@@ -13,7 +13,7 @@ export const ROOMS = [
   room(Q, 'Timeshare Duplex', ['###', '###'], '00N 20N 11S', 3, link(2, ModuleType.Quarters, ModuleType.Garden)),
   room(Q, 'Secondhand Capsule', ['####', '####'], '01W 31E 00N 30N', 6, touch(-1, ModuleType.Quarters, ModuleType.Engine, ModuleType.Reactor)),
   room(Q, 'Split-Level Sublet', ['####', '#..#', '#..#'], '00W 30E 02E 32W', 7),
-  room(Q, 'Padded Panic Cube', ['###', '###', '###'], '10N 01W 21E', 4, touch(-2, ModuleType.Engine, ModuleType.Reactor)),
+  room(Q, 'Padded Panic Cube', ['###', '###', '###'], '10N 01W 21E', 5, touch(-2, ModuleType.Engine, ModuleType.Reactor)),
   room(Q, 'Two Bad Neighbours', ['#####', '#####'], '01W 41E 20N', 6, touch(-2, ModuleType.Quarters)),
   room(Q, 'Porthole Rotunda', ['.##.', '####', '####', '.##.'], '10N 01W 32E 23S', 6),
   room(Q, 'Overbooked Barracks', ['#####', '#####', '#####'], '20N 01W 41E 22S', 6, link(1, ModuleType.Quarters, ModuleType.Garden, ModuleType.Tank)),

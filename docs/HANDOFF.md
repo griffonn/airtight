@@ -117,18 +117,15 @@ Bots buy far fewer tubes, and sealed rooms fall to 60 to 61% with the search bot
 (`fairness/tube-action.md`). **The
 owner is happy with these numbers.**
 
-## Room and contract balance as last measured (old turn order and tube rule, search bot)
+## Room balance: eleven rooms changed by 1 printed point
 
-- Sealed rooms: 74 to 77% (aim 65 to 75%). Types within 0.5 points of each other.
-- The Hold Your Breath contract is completed in 53 to 64% of cases (aim: under 80%).
-- Strongest rooms: Rusty Afterburner and Condemned Grain Silo (about +2 points). Weakest: Tomato Tunnel, Padded Panic
-  Cube, Lit Stovepipe (about −1.5). Candidates for a change of 1 printed point.
-- Details: `sealing-bonuses/chosen-measured.md`. Its largest batch (900, 300 and 240 games) is summarised only here.
+Measured again under the current rules with the search bot (`fairness/room-points.md`); the earlier list of outliers was
+out of date. Rooms are closer together: 5 are more than 1.5 points from the average, from 9. Types are within 0.5 points.
+Candidates for another point: Salvaged Booster Block and Condemned Grain Silo (strong), Tomato Tunnel (weak).
 
 ## Open tasks
 
 **Finish the rules**
-- Small point changes to the outlying rooms.
 - Play with people: fun, clarity, game length, stalling, whether secret tagging every round drags.
 
 **Make it a game** (order is a suggestion)
@@ -149,6 +146,8 @@ owner is happy with these numbers.**
 **Tidy up**
 - The view gives a player's tomato total only; the UI works out the per-garden counts itself (`src/web/core/game.ts`).
 - Card pictures in `neighbours/cards-*.png` predate the last point changes.
+- The pictures in `design/rooms/` of the eleven rooms in `fairness/room-points.md` show their old printed points: make them
+  again (`design/rooms/README.md`) before the UI uses them.
 - `src/deck/candidates/` is unused (ask before deleting).
 - The bot table in `bots.md` predates the tube rule, and may predate the latest deck and bonuses.
 - The 4-player greedy weights were tuned before the tube rule; a short retune did worse and was not kept.
